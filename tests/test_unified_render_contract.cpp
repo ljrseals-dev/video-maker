@@ -1,5 +1,6 @@
 #include "ue_integration/executor.hpp"
 #include "ue_integration/quality.hpp"
+#include "ue_integration/adapters/procedural_gradient_renderer.hpp""
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -40,6 +41,15 @@ int main(){
  auto tr=execute_render(tile,SceneData{},tiled,cfg);CHECK(tr.success);CHECK(tr.completed_tiles==15);
  CHECK(std::fabs(tiled.pixels()[0]-.25f)<1e-6f);CHECK(std::fabs(tiled.pixels().back()-1.f)<1e-6f);
  Framebuffer serial(3,2);FillRenderer one(ExecutionCapability::Serial);auto sr=execute_render(one,SceneData{},serial);CHECK(sr.success);CHECK(sr.completed_tiles==1);
+ Framebuffer procedural(32,24), procedural_full(32,24);
+ ProceduralGradientRenderer gradient(0.75);
+ TileConfig pcfg;pcfg.width=7;pcfg.height=5;pcfg.worker_count=4;
+ auto pr=execute_render(gradient,SceneData{},procedural,pcfg);
+ CHECK(pr.success);CHECK(pr.completed_tiles==25);
+ auto full_view=procedural_full.full_view();CHECK(gradient.render(SceneData{},full_view));
+ CHECK(framebuffer_mse(procedural,procedural_full)==0.0);
+ bool has_signal=false;for(float value:procedural.pixels())if(value>0.001f){has_signal=true;break;}
+ CHECK(has_signal);
  FailingRenderer fail;auto fr=execute_render(fail,SceneData{},serial,cfg);CHECK(!fr.success);CHECK(!fr.error_message.empty());
  ThrowingRenderer throwing;auto er=execute_render(throwing,SceneData{},serial,cfg);CHECK(!er.success);CHECK(er.error_message.find("non-standard")!=std::string::npos);
  Framebuffer a(8,8),b(8,8);CHECK(execute_render(one,SceneData{},a).success);CHECK(execute_render(one,SceneData{},b).success);
