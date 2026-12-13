@@ -121,6 +121,7 @@ def render_world(blocker=False,near=False):
                     if abs(u-tx)<width and y>H/5:
                         base=(.012,.025,.025)
             vol=integrate_world(ray_for(x,y),blocker=blocker,near=near)
+            base=tuple(v/255.0 for v in quantize(base))
             linear=srgb_to_linear(base)
             out.extend(quantize(linear_to_srgb(add(linear,vol))))
     return ppm(out)
@@ -158,6 +159,7 @@ def render_fallback():
             base=background_pixel(y)
             if 68<=x<78: base=(.012,.018,.025)
             u=(x+.5)/W; v=(y+.5)/H; z=depth_sample(u,v)
+            base=tuple(v/255.0 for v in quantize(base))
             vol=integrate_fallback(u,v,z)
             out.extend(quantize(linear_to_srgb(add(srgb_to_linear(base),vol))))
     return ppm(out)
