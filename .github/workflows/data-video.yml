@@ -7,6 +7,9 @@ on:
       - "examples/data_video_demo.cpp"
       - "tests/test_data_video.cpp"
       - "data-video/**"
+      - "include/ue_integration/**"
+      - "tests/test_unified_render_contract.cpp"
+      - "CMakeLists.txt"
       - ".github/workflows/data-video.yml"
   push:
     branches: [main]
@@ -34,3 +37,15 @@ jobs:
         run: ctest --test-dir build-data-video --output-on-failure
       - name: Run synthetic demonstration
         run: ./build-data-video/ue_data_video_demo 3
+
+  unified-render-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure full C++17 project
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUE_BUILD_TESTS=ON
+      - name: Build all targets
+        run: cmake --build build --parallel 2
+      - name: Run all tests
+        run: ctest --test-dir build --output-on-failure
