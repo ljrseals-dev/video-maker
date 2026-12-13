@@ -102,7 +102,31 @@ int main() {
         return 1;
     }
 
-    std::printf("PR17_RAYMARCH_CONSUMER_PASS checksum=%llu range=[%.6f,%.6f] volumetric=PASS\n",
+    // Also exercise the integrated ParallaxForge 3D renderer entry point.
+    pf::Scene volumetric_scene = pf::forest_ruins_scene();
+    volumetric_scene.castle = false;
+    pf::Image integrated_image(24, 16);
+    pf::VolumeLight integrated_light;
+    integrated_light.position = {0.0, 3.0, 0.0};
+    integrated_light.direction = {0.0, 0.0, 1.0};
+    integrated_light.intensity = 80.0;
+    integrated_light.radius = 40.0;
+    integrated_light.inner_cone_cos = 0.4;
+    integrated_light.outer_cone_cos = -0.9;
+    pf::VolumetricSettings integrated_settings;
+    integrated_settings.view_steps = 12;
+    integrated_settings.shadow_steps = 8;
+    pf::render_3d_volumetric_demo(
+        integrated_image, volumetric_scene, pf::Camera{}, 0.0,
+        integrated_light, integrated_settings);
+    for (auto channel : integrated_image.pixels) {
+        if (!std::isfinite(static_cast<double>(channel))) {
+            std::fprintf(stderr, "integrated 3D volumetric render emitted non-finite data\n");
+            return 1;
+        }
+    }
+
+    std::printf("PR17_RAYMARCH_CONSUMER_PASS checksum=%llu range=[%.6f,%.6f] volumetric=PASS integrated3d=PASS\n",
                 static_cast<unsigned long long>(checksum),
                 static_cast<double>(minimum),
                 static_cast<double>(maximum));
