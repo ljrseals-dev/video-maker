@@ -54,6 +54,13 @@ if(UE_BUILD_TESTS)
   endif()
   add_test(NAME color_grade_contract COMMAND test_color_grade)
 
+  add_executable(test_cube_lut tests/test_cube_lut.cpp)
+  target_link_libraries(test_cube_lut ue_video)
+  if(NOT MSVC)
+    target_compile_options(test_cube_lut PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  add_test(NAME cube_lut_contract COMMAND test_cube_lut)
+
   add_executable(test_quality tests/test_quality.cpp)
   target_link_libraries(test_quality ue_video)
   if(NOT MSVC)
