@@ -154,7 +154,8 @@ def main() -> int:
         normalized = re.sub(r"\s+", "", backend_source)
         has_raymarch_loop = "for(inti=0;i<420&&t<340;++i)" in normalized
         has_sample_count = bool(re.search(
-            r"\b(sample_count|max_samples|raymarch_steps)\b", backend_source))
+            r"\b(view_steps|shadow_steps|sample_count|max_samples|raymarch_steps)\b",
+            volumetric_source + "\n" + volumetric_header))
         volumetric_tokens = (
             "integrate_volumetric", "integrate_screen_space_fallback",
             "light_scattering", "lightmarch", "god_ray"
@@ -278,23 +279,23 @@ def main() -> int:
                 if runner.command("sanitizers", "asan_ubsan_tests",
                                   sanitizer_tests, root, sanitizer_env):
                     detail("sanitizers", "ASan+UBSan adapter test and sample completed")
-                    gcda = list(sanitizer_root.rglob("renderer3d.cpp.gcda"))
+                    gcda = list(sanitizer_root.rglob("volumetric.cpp.gcda"))
                     gcov = shutil.which("gcov")
                     loop_hit = False
                     loop_branch_counts: list[int] = []
                     gcno = gcda[0].with_suffix(".gcno") if gcda else None
                     if gcda and gcov and gcno and gcno.is_file():
                         gcov_ok = runner.command(
-                            "sanitizers", "raymarch_coverage",
+                            "sanitizers", "volumetric_sample_count_coverage",
                             [gcov, "-b", "-c", "-o", str(gcno),
-                             str(backend / "src/renderer3d.cpp")],
+                             str(backend / "src/volumetric.cpp")],
                             output)
-                        gcov_file = output / "renderer3d.cpp.gcov"
+                        gcov_file = output / "volumetric.cpp.gcov"
                         if gcov_ok and gcov_file.is_file():
                             coverage_lines = gcov_file.read_text(
                                 encoding="utf-8", errors="replace").splitlines()
                             for index, line in enumerate(coverage_lines):
-                                if "for(inti=0;i<420&&t<340;++i)" in line.replace(" ", ""):
+                                if "for(inti=0;i<s.view_steps;++i)" in line.replace(" ", ""):
                                     match = re.match(r"\s*(\d+|\#+):", line)
                                     line_hit = bool(
                                         match and match.group(1).isdigit()
@@ -318,21 +319,21 @@ def main() -> int:
                                     )
                                     break
                     detail("sanitizers",
-                           f"fixed 420-step sample-count condition branch coverage hit: {loop_hit}")
+                           f"configurable volumetric view-step branch coverage hit: {loop_hit}")
                     detail("sanitizers",
-                           f"raymarch loop branch execution counts: {loop_branch_counts}")
+                           f"volumetric view-step branch execution counts: {loop_branch_counts}")
                     if not gcda:
-                        detail("sanitizers", "renderer3d.cpp.gcda missing")
+                        detail("sanitizers", "volumetric.cpp.gcda missing")
                     if not gcov:
                         detail("sanitizers", "gcov unavailable")
                     if gcda and (not gcno or not gcno.is_file()):
-                        detail("sanitizers", "renderer3d.cpp.gcno notes file missing")
-                    if loop_hit and has_raymarch_loop:
+                        detail("sanitizers", "volumetric.cpp.gcno notes file missing")
+                    if loop_hit and has_sample_count:
                         gates["sanitizers"]["status"] = "PASS"
                     else:
                         gates["sanitizers"]["status"] = "BLOCKED"
                         blockers.append(
-                            "sanitizer gate lacks branch-coverage proof for the fixed raymarch sample-count condition")
+                            "sanitizer gate lacks branch-coverage proof for configurable volumetric view_steps")
                 else:
                     gates["sanitizers"]["status"] = "FAIL"
                     failures.append("ASan+UBSan test/sample failed")
