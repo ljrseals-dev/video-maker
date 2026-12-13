@@ -8,6 +8,8 @@
 #include "eng/timeline.hpp"
 #include "im/resolution.hpp"
 #include "im/color_metadata.hpp"
+#include "im/color_grade.hpp"
+#include "im/cube_lut.hpp"
 #include "ue_integration/executor.hpp"
 #include "ue_integration/framebuffer.hpp"
 #include "ue_integration/adapters/procedural_gradient_renderer.hpp"
@@ -17,6 +19,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <memory>
 
 using namespace eng;
 using namespace im;
@@ -32,6 +36,9 @@ void usage(const char* argv0) {
         "  --crf <n>             CRF quality (default: 18)\n"
         "  --backend png|png16|raw|ffmpeg  (default: png)\n"
         "  --exr-half            Also write half-float EXR (requires HAVE_OPENEXR)\n"
+        "  --look <name>         neutral|warm-fade|cool-dusk (default: neutral)\n"
+        "  --animate-look        Animate warm-fade to cool-dusk over the sequence\n"
+        "  --lut <file.cube>     Apply a validated 3D .cube LUT after the look\n"
         "  --help                This message\n"
         "\nUnknown options cause a hard exit (engine philosophy).\n";
 }
@@ -45,6 +52,9 @@ int main(int argc, char** argv) {
     int crf = 18;
     std::string backend = "png";
     bool want_exr = false;
+    std::string look_name = "neutral";
+    bool animate_look = false;
+    std::string lut_path;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -64,6 +74,9 @@ int main(int argc, char** argv) {
         else if (a == "--crf") crf = std::stoi(need("--crf"));
         else if (a == "--backend") backend = need("--backend");
         else if (a == "--exr-half") want_exr = true;
+        else if (a == "--look") look_name = need("--look");
+        else if (a == "--animate-look") animate_look = true;
+        else if (a == "--lut") lut_path = need("--lut");
         else {
             std::cerr << "Unknown option: " << a << "\n";
             usage(argv[0]);
@@ -77,6 +90,25 @@ int main(int argc, char** argv) {
         return 1;
     }
     Timeline tl(0.0, duration, fps);
+
+    if (look_name != "neutral" && look_name != "warm-fade" && look_name != "cool-dusk") {
+        std::cerr << "Unknown look: " << look_name << "\\n";
+        return 1;
+    }
+    std::unique_ptr<im::CubeLut> cube_lut;
+    if (!lut_path.empty()) {
+        try {
+            std::ifstream lut_file(lut_path);
+            if (!lut_file) {
+                std::cerr << "Cannot open LUT: " << lut_path << "\\n";
+                return 1;
+            }
+            cube_lut = std::make_unique<im::CubeLut>(im::load_cube_lut(lut_file));
+        } catch (const std::exception& e) {
+            std::cerr << "Invalid .cube LUT: " << e.what() << "\\n";
+            return 1;
+        }
+    }
 
     std::cout << "Unrealistic Video Maker\n"
               << "  Resolution : " << res.width << "×" << res.height << "\n"
@@ -137,6 +169,27 @@ int main(int argc, char** argv) {
         if (!render.success) {
             std::cerr << "Render failed at frame " << f << ": "
                       << render.error_message << "\n";
+            return 1;
+        }
+        auto frame_view = frame_buffer.full_view();
+        im::GradeParams grade;
+        if (animate_look) {
+            grade = im::interpolate_grade(im::palette_warm_fade().grade,
+                                          im::palette_cool_dusk().grade,
+                                          static_cast<float>(tl.t_norm(f)));
+        } else if (look_name == "warm-fade") {
+            grade = im::palette_warm_fade().grade;
+        } else if (look_name == "cool-dusk") {
+            grade = im::palette_cool_dusk().grade;
+        }
+        const std::size_t pixel_count =
+            static_cast<std::size_t>(frame_buffer.width()) * frame_buffer.height();
+        if (!im::apply_grade(frame_view.data, pixel_count, grade)) {
+            std::cerr << "Color grading failed at frame " << f << "\\n";
+            return 1;
+        }
+        if (cube_lut && !im::apply_cube_lut(frame_view, *cube_lut)) {
+            std::cerr << "LUT application failed at frame " << f << "\\n";
             return 1;
         }
         const float* frame = frame_buffer.pixels().data();

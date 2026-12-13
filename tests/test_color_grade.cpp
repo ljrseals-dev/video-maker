@@ -80,6 +80,12 @@ int main() {
         im::GradeParams invalid; invalid.gamma = 0.0f;
         float pixel[] = {0.2f,0.3f,0.4f,1.0f};
         CHECK(!im::apply_grade(pixel,1,invalid));
+        float invalid_frame[] = {0.2f,0.3f,0.4f,1.f,
+            std::numeric_limits<float>::quiet_NaN(),0.2f,0.3f,1.f};
+        const float original_first = invalid_frame[0];
+        CHECK(!im::apply_grade(invalid_frame,2,im::GradeParams{}));
+        CHECK(invalid_frame[0] == original_first); // no partial mutation
+
     }
     {
         float pixels[] = {0.1f,0.2f,0.3f,1.f, 0.4f,0.5f,0.6f,1.f};
