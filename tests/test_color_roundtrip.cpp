@@ -1,4 +1,5 @@
 // Colour & PNG round-trip tests
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 #include "im/color_metadata.hpp"
 #include "im/png_writer.hpp"
 #include <iostream>

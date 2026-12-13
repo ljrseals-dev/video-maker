@@ -2,6 +2,8 @@
 
 **HD → 4K → 8K → 2045+ offline video & image pipeline for Unrealistic Engine.**
 
+**Author and project maintainer:** Lewis James Seals Jr. (@ljrseals-dev)
+
 **Live repository:** [github.com/ljrseals-dev/video-maker](https://github.com/ljrseals-dev/video-maker)
 
 Header-only C++17 extension of [Unrealistic Engine](https://github.com/ljrseals-dev/Unrealistic-Engine).  
@@ -26,10 +28,43 @@ g++ -std=c++17 -O2 -Iinclude examples/video_maker.cpp -o ue_video_maker
 
 | Layer | Headers | Role |
 |-------|---------|------|
-| `im/` | `color_metadata.hpp`, `resolution.hpp`, `png_writer.hpp`, `exr_writer.hpp`, `jxl_writer.hpp` | Colour science, resolution/tiles/SSAA, image codecs |
-| `eng/` | `video_writer.hpp`, `timeline.hpp` | Abstract VideoWriter (PNG seq / raw / FFmpeg pipe), deterministic timeline |
+| `im/` | `color_metadata.hpp`, `resolution.hpp`, `quality.hpp`, `png_writer.hpp`, `exr_writer.hpp`, `jxl_writer.hpp` | Colour science, quality metrics, resolution/tiles/SSAA, image codecs |
+| `eng/` | `video_writer.hpp`, `timeline.hpp`, `rate_distortion.hpp` | Video output, deterministic timeline, measured encoding search |
 
 All public colour math stays **linear scene-referred** until the final display transform.
+
+## Mathematical video-quality evaluation
+
+The new `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
+
+- MSE across all supplied channels.
+- PSNR in dB with configurable peak value; identical frames correctly return positive infinity.
+- SSIM-style local comparison using deterministic non-overlapping uniform blocks.
+- Strict dimension/channel checks and rejection of NaN/Inf samples.
+
+**Metric qualification:** this SSIM implementation is a documented block-window variant, not the standard Gaussian-window SSIM used by benchmark suites. For publication-grade comparisons, validate against a trusted implementation and use VMAF (typically through FFmpeg) as an additional perceptual metric. Metrics require reference and distorted frames aligned in dimensions, color space, transfer function, range, and frame index.
+
+Example:
+
+```cpp
+#include "im/quality.hpp"
+
+im::ImageView ref{reference_rgba.data(), width, height, 4};
+im::ImageView rec{encoded_rgba.data(), width, height, 4};
+const auto q = im::evaluate_quality(ref, rec, 1.0, 8);
+```
+
+## Rate-distortion search
+
+`eng/rate_distortion.hpp` supplies:
+
+- A bounded Cartesian grid over CRF, encoder preset, resolution, and pixel format.
+- Deterministic candidate enumeration with a hard candidate-count limit.
+- A measured objective: `(1 - SSIM) + lambda * (bitrate_kbps / bitrate_scale_kbps)`.
+- Optional bitrate and minimum-SSIM constraints.
+- Selection only from measured candidate records; it never fabricates quality or bitrate estimates.
+
+This finite grid is the adapter boundary for Brute Genius: pass the enumerated discrete choices to its exhaustive search and return measured candidate scores. No Brute Genius network/API client is bundled, and candidate generation alone does not execute FFmpeg or claim an encode has been benchmarked. The optimizer's lambda and bitrate scale must be calibrated for the target workload.
 
 ## Video Maker: HD to 2045+
 
@@ -109,12 +144,14 @@ Tile-based rendering helper for 8K+ on CPU. SSAA 2×/4× with box downsample. Bl
 - sRGB / PQ transfer round-trip
 - PNG 8-bit & 16-bit write smoke tests
 - Deterministic timeline (same scene → identical frame count & PTS)
+- PSNR identity, MSE, block-SSIM response, mismatched-frame rejection, and NaN rejection
+- Cartesian grid cardinality/limit and rate-distortion constraint selection
 
 ## Dependencies
 
 | Feature | Requirement |
 |---------|-------------|
-| Core + PNG + timeline | C++17 stdlib only |
+| Core + PNG + timeline + quality metrics + search grid | C++17 stdlib only |
 | OpenEXR | `-DHAVE_OPENEXR=ON` + OpenEXR 3.x |
 | JPEG XL | `-DHAVE_JXL=ON` + libjxl |
 | FFmpeg backend | `ffmpeg` binary in `PATH` |

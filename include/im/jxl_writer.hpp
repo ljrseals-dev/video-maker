@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – JPEG XL writer (optional, 20-year horizon format)
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // Behind #ifdef HAVE_JXL
 // MIT License.
 

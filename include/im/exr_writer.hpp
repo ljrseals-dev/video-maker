@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – OpenEXR half-float writer (optional)
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // Behind #ifdef HAVE_OPENEXR
 // MIT License.
 

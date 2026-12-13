@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – Resolution manager, tiles, SSAA
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // MIT License.
 
 #include <cstdint>

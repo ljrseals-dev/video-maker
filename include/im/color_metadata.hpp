@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – Colour metadata & conversion matrices
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // MIT License. Preserve this header.
 //
 // All colour math stays in linear scene-referred space until the final

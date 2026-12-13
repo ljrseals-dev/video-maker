@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – abstract VideoWriter + backends
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // MIT License.
 
 #include "im/color_metadata.hpp"
