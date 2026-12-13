@@ -1,26 +1,32 @@
-name: Procedural data-video
+name: Procedural data-video and unified rendering contracts
 
 on:
   pull_request:
     paths:
       - "include/im/**"
-      - "examples/data_video_demo.cpp"
-      - "tests/test_data_video.cpp"
-      - "data-video/**"
       - "include/ue_integration/**"
+      - "examples/data_video_demo.cpp"
+      - "examples/video_maker.cpp"
+      - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
+      - "data-video/**"
       - "CMakeLists.txt"
+      - "README.md"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
       - ".github/workflows/data-video.yml"
   push:
     branches: [main]
     paths:
       - "include/im/**"
-      - "examples/data_video_demo.cpp"
-      - "tests/test_data_video.cpp"
-      - "data-video/**"
       - "include/ue_integration/**"
+      - "examples/data_video_demo.cpp"
+      - "examples/video_maker.cpp"
+      - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
+      - "data-video/**"
       - "CMakeLists.txt"
+      - "README.md"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
       - ".github/workflows/data-video.yml"
 
 permissions:
