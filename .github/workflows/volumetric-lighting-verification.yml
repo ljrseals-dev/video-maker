@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ljrseals-dev/ParallaxForge-V2
-          ref: 67b629103115ce256903b185d58dfa6dd02f0c73
+          ref: b53e34f10c990d88c35a09d0e16ffe6c0492b7f0
           path: external/ParallaxForge-V2
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -34,7 +34,7 @@ jobs:
         run: >
           python3 verification/volumetric-lighting/run.py
           --backend-source external/ParallaxForge-V2
-          --backend-commit 67b629103115ce256903b185d58dfa6dd02f0c73
+          --backend-commit b53e34f10c990d88c35a09d0e16ffe6c0492b7f0
           --target-commit b685192dc088d8034618d0840402502a1de8cd1d
           --base-ref origin/main
           --output-dir build/volumetric-lighting-verification
