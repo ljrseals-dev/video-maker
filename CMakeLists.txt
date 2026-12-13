@@ -91,4 +91,35 @@ if(UE_BUILD_TESTS)
     add_test(NAME unrealistic_engine_adapter
       COMMAND test_unrealistic_engine_adapter)
   endif()
+
+  # Optional C++23 integration with the independent ParallaxForge CPU renderer.
+  option(UE_ENABLE_PARALLAXFORGE_ADAPTER
+         "Build the optional ParallaxForge adapter and exact-pixel test" OFF)
+  set(UE_PARALLAXFORGE_SOURCE_DIR "" CACHE PATH
+      "Path to the Parallaxforge source checkout")
+  if(UE_ENABLE_PARALLAXFORGE_ADAPTER)
+    if(CMAKE_VERSION VERSION_LESS 3.20)
+      message(FATAL_ERROR
+        "The ParallaxForge adapter requires CMake 3.20 or newer")
+    endif()
+    if(NOT UE_PARALLAXFORGE_SOURCE_DIR OR
+       NOT EXISTS "${UE_PARALLAXFORGE_SOURCE_DIR}/CMakeLists.txt" OR
+       NOT EXISTS "${UE_PARALLAXFORGE_SOURCE_DIR}/include/parallaxforge/renderer.hpp")
+      message(FATAL_ERROR
+        "UE_ENABLE_PARALLAXFORGE_ADAPTER requires UE_PARALLAXFORGE_SOURCE_DIR pointing to Parallaxforge")
+    endif()
+    set(PF_BUILD_TESTS OFF)
+    add_subdirectory("${UE_PARALLAXFORGE_SOURCE_DIR}"
+      "${CMAKE_BINARY_DIR}/parallaxforge" EXCLUDE_FROM_ALL)
+    add_executable(test_parallaxforge_adapter
+      tests/test_parallaxforge_adapter.cpp)
+    target_compile_features(test_parallaxforge_adapter PRIVATE cxx_std_23)
+    target_link_libraries(test_parallaxforge_adapter PRIVATE ue_video parallaxforge)
+    if(NOT MSVC)
+      target_compile_options(test_parallaxforge_adapter PRIVATE
+        -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME parallaxforge_adapter
+      COMMAND test_parallaxforge_adapter)
+  endif()
 endif()
