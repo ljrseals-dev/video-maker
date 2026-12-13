@@ -37,7 +37,7 @@ int main(){
  CHECK(fb.tile_view(16,8,1,1).valid());
  bool bounds=false;try{(void)fb.tile_view(std::numeric_limits<std::uint32_t>::max(),0,2,1);}catch(const std::out_of_range&){bounds=true;}CHECK(bounds);
  Framebuffer tiled(17,9);FillRenderer tile(ExecutionCapability::TileParallel);TileConfig cfg;cfg.width=4;cfg.height=3;cfg.worker_count=3;
- auto tr=execute_render(tile,SceneData{},tiled,cfg);CHECK(tr.success);CHECK(tr.completed_tiles==18);
+ auto tr=execute_render(tile,SceneData{},tiled,cfg);CHECK(tr.success);CHECK(tr.completed_tiles==15);
  CHECK(std::fabs(tiled.pixels()[0]-.25f)<1e-6f);CHECK(std::fabs(tiled.pixels().back()-1.f)<1e-6f);
  Framebuffer serial(3,2);FillRenderer one(ExecutionCapability::Serial);auto sr=execute_render(one,SceneData{},serial);CHECK(sr.success);CHECK(sr.completed_tiles==1);
  FailingRenderer fail;auto fr=execute_render(fail,SceneData{},serial,cfg);CHECK(!fr.success);CHECK(!fr.error_message.empty());
