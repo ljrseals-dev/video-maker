@@ -242,7 +242,7 @@ def main() -> int:
         )
         sanitizer_configure = [
             "cmake", "-S", str(cmake_source), "-B", str(sanitizer_root),
-            f"-DVIDEO_MAKER_SOURCE_DIR={root}",
+            f"-DVIDEO_MAKER_SOURCE_DIR={target_checkout}",
             f"-DPARALLAXFORGE_V2_SOURCE_DIR={backend}",
             "-DCMAKE_BUILD_TYPE=Debug",
             f"-DCMAKE_CXX_FLAGS={sanitizer_flags}",
