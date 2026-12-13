@@ -185,7 +185,8 @@ def main() -> int:
             build = [
                 "cmake", "--build", str(build_root),
                 "--target", "test_parallaxforge_v2_adapter",
-                "pr17_raymarch_consumer", "--parallel", "2"
+                "pr17_raymarch_consumer", "pf-volumetric-reference-scenes",
+                "--parallel", "2"
             ]
             if runner.command("consumer", "build", build, root):
                 gates["consumer"]["status"] = "PASS"
@@ -224,17 +225,63 @@ def main() -> int:
         golden_dir = cmake_source / "goldens"
         missing_scenarios = [
             name for name in scenarios["required_golden_scenarios"]
-            if not (golden_dir / f"{name}.json").is_file()
+            if not (golden_dir / f"{name}.ppm").is_file()
         ]
         golden_harness_present = all(
             (cmake_source / name).is_file()
             for name in ("render_golden_scenes.py", "compare_golden_scenes.py")
         )
+        golden_compare_status = "BLOCKED"
+        if gates["consumer"]["status"] == "PASS" and golden_harness_present:
+            candidate_dir = output / "candidate-scenes"
+            renderer_name = ("pf-volumetric-reference-scenes.exe"
+                             if os.name == "nt" else "pf-volumetric-reference-scenes")
+            renderer = build_root / "parallaxforge-v2" / renderer_name
+            render_ok = runner.command(
+                "pixel_equivalence", "render_candidate_scenes",
+                ["python3", str(cmake_source / "render_golden_scenes.py"),
+                 "--renderer", str(renderer), "--output-dir", str(candidate_dir)],
+                root)
+            if not render_ok:
+                gates["pixel_equivalence"]["status"] = "FAIL"
+                failures.append("candidate volumetric scene rendering failed")
+                golden_compare_status = "FAIL"
+            else:
+                detail("pixel_equivalence",
+                       "four deterministic candidate scenes rendered; candidates are not approved goldens")
+                report_path = output / "golden-comparison.json"
+                compare_ok = runner.command(
+                    "pixel_equivalence", "compare_approved_goldens",
+                    ["python3", str(cmake_source / "compare_golden_scenes.py"),
+                     "--candidate-dir", str(candidate_dir),
+                     "--golden-dir", str(golden_dir),
+                     "--manifest", str(cmake_source / "scenarios.json"),
+                     "--report", str(report_path)],
+                    root)
+                if compare_ok:
+                    golden_compare_status = "PASS"
+                    detail("pixel_equivalence", "approved per-scene goldens passed max/mean error limits")
+                elif report_path.is_file():
+                    comparison = json.loads(report_path.read_text(encoding="utf-8"))
+                    golden_compare_status = comparison.get("overall", "BLOCKED")
+                    detail("pixel_equivalence",
+                           "golden comparison result: " + golden_compare_status)
+                    detail("pixel_equivalence",
+                           "missing approved references/thresholds: " +
+                           ", ".join(comparison.get("missing_references_or_thresholds", [])))
+                    if golden_compare_status == "FAIL":
+                        gates["pixel_equivalence"]["status"] = "FAIL"
+                        failures.append("one or more approved golden comparisons exceeded limits")
+                else:
+                    gates["pixel_equivalence"]["status"] = "FAIL"
+                    failures.append("golden comparison did not produce a report")
+                    golden_compare_status = "FAIL"
         if gates["pixel_equivalence"]["status"] != "FAIL":
-            if missing_scenarios or not has_volumetric_path or not golden_harness_present:
+            if (missing_scenarios or not has_volumetric_path or
+                    not golden_harness_present or golden_compare_status != "PASS"):
                 gates["pixel_equivalence"]["status"] = "BLOCKED"
                 blockers.append(
-                    "volumetric golden gate blocked: backend capability, golden references, and/or comparator harness missing")
+                    "volumetric golden gate blocked: approved references and per-scene max/mean thresholds are not all present")
                 detail("pixel_equivalence",
                        "native adapter exact-pixel comparison is not an artistic golden-image test")
                 detail("pixel_equivalence",
