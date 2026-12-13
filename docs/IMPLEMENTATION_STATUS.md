@@ -22,7 +22,7 @@ code addition is not a passing test.
 | engine-cinema adapter pixel equivalence | **IMPLEMENTED / UNVERIFIED** | `tests/test_engine_cinema_adapter.cpp` added in PR #14 | Exact float RGB copy comparison and alpha check; test not yet run |
 | engine-cinema partial-frame rejection | **IMPLEMENTED / UNVERIFIED** | Adapter test source | Test not yet run |
 | engine-cinema failed-render non-publication | **IMPLEMENTED / UNVERIFIED** | Adapter test source | Test not yet run |
-| engine-cinema ASan + UBSan | **UNVERIFIED** | Sanitizer CI matrix added | Gated job skipped in CI run `49075857157`; no sanitizer execution |
+| engine-cinema ASan + UBSan | **UNVERIFIED** | Sanitizer CI matrix added | Gated job skipped in CI run `49075958867`; no sanitizer execution |
 | engine-cinema strict warning consumer build | **UNVERIFIED** | Consumer target uses `-Wall -Wextra -Wpedantic -Werror` (or MSVC `/W4 /WX`) | Configure/build not yet run |
 | Performance benchmark / speedup | **NOT IMPLEMENTED** | No benchmark run | No performance claim |
 | Cross-platform determinism | **NOT IMPLEMENTED** | No cross-platform matrix | Single-run evidence does not establish it |
@@ -33,4 +33,4 @@ code addition is not a passing test.
 - Original head: `f72a0f9c5d1dc2573c906250024849d1efa1e0a5`
 - Current main baseline incorporated as first parent: `e837e1f9345b2c302a9e7fd1787893c5cd236067`
 - Branch synchronization commit: `907beb5edbb1f793cd42c2d0bda0b4ddb1820c93`
-- Current validation status: **NOT TESTED**. CI run `49075857157` passed the other five jobs but skipped `engine-cinema-adapter` because the private-dependency gate was not enabled.
+- Current validation status: **NOT TESTED**. CI run `49075958867` passed the other five jobs but skipped `engine-cinema-adapter` because the private-dependency gate was not enabled.
