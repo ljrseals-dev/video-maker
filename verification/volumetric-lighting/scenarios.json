@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "target": {
+    "repository": "ljrseals-dev/video-maker",
+    "pull_request": 17,
+    "head_sha": "b685192dc088d8034618d0840402502a1de8cd1d",
+    "merged_main_baseline": "e83ceee74b3747213b01cdb235c0729b026739f5"
+  },
+  "backend": {
+    "repository": "ljrseals-dev/ParallaxForge-V2",
+    "pinned_sha": "861dcb598c269ecf04f2c4a692c5636351abd781"
+  },
+  "required_golden_scenarios": [
+    "flashlight-through-forest",
+    "screen-space-fallback",
+    "fully-occluded-light",
+    "light-intersects-camera-near-plane"
+  ],
+  "golden_policy": {
+    "required": true,
+    "automatic_update": false,
+    "per_scene_max_error": "must be explicitly supplied",
+    "per_scene_mean_error": "must be explicitly supplied",
+    "missing_golden_status": "BLOCKED"
+  },
+  "capability_policy": {
+    "requires_dedicated_volumetric_lighting": true,
+    "requires_screen_space_fallback": true,
+    "requires_configurable_sample_count": true,
+    "missing_capability_status": "BLOCKED"
+  }
+}

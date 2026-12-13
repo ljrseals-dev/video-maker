@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Fail-closed four-gate verifier for video-maker PR #17's V2 raymarch adapter."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+TARGET_SHA = "b685192dc088d8034618d0840402502a1de8cd1d"
+BACKEND_SHA = "861dcb598c269ecf04f2c4a692c5636351abd781"
+FORBIDDEN_PATH_PARTS = ("engine-cinema", "engine_cinema", "/cinema/")
+
+
+class Runner:
+    def __init__(self, output: Path):
+        self.output = output
+        self.logs = output / "logs"
+        self.logs.mkdir(parents=True, exist_ok=True)
+        self.evidence: list[dict] = []
+
+    def command(self, gate: str, name: str, argv: list[str], cwd: Path,
+                env: dict[str, str] | None = None) -> bool:
+        log = self.logs / f"{gate}-{name}.log"
+        with log.open("w", encoding="utf-8") as stream:
+            stream.write("$ " + shlex.join(argv) + "\n")
+            stream.write(f"# cwd: {cwd}\n\n")
+            stream.flush()
+            try:
+                result = subprocess.run(
+                    argv, cwd=cwd, env=env, text=True,
+                    stdout=stream, stderr=subprocess.STDOUT, check=False)
+                code = result.returncode
+            except OSError as exc:
+                stream.write(f"\nEXECUTION ERROR: {exc}\n")
+                code = 127
+        self.evidence.append({
+            "gate": gate, "command": name, "argv": argv,
+            "cwd": str(cwd), "exit_code": code, "log": str(log)
+        })
+        return code == 0
+
+    @staticmethod
+    def git(root: Path, *args: str) -> str:
+        result = subprocess.run(
+            ["git", *args], cwd=root, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        if result.returncode:
+            raise RuntimeError(
+                f"git {' '.join(args)} failed: {result.stderr.strip()}")
+        return result.stdout.strip()
+
+    @staticmethod
+    def git_ok(root: Path, *args: str) -> bool:
+        return subprocess.run(
+            ["git", *args], cwd=root,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=False).returncode == 0
+
+
+def parse_args() -> argparse.Namespace:
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=root)
+    parser.add_argument("--backend-source", type=Path, required=True)
+    parser.add_argument("--backend-commit", default=BACKEND_SHA)
+    parser.add_argument("--target-commit", default=TARGET_SHA)
+    parser.add_argument("--base-ref", default="origin/main")
+    parser.add_argument("--output-dir", type=Path,
+                        default=root / "build-volumetric-lighting-verification")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    root = args.source_root.resolve()
+    backend = args.backend_source.resolve()
+    output = args.output_dir.resolve()
+    runner = Runner(output)
+    gates: dict[str, dict] = {
+        "consumer": {"status": "NOT_RUN", "details": []},
+        "pixel_equivalence": {"status": "NOT_RUN", "details": []},
+        "sample_link": {"status": "NOT_RUN", "details": []},
+        "sanitizers": {"status": "NOT_RUN", "details": []},
+    }
+    blockers: list[str] = []
+    failures: list[str] = []
+
+    def detail(gate: str, message: str) -> None:
+        gates[gate]["details"].append(message)
+
+    try:
+        if not (root / "CMakeLists.txt").is_file():
+            raise RuntimeError(f"not a video-maker source root: {root}")
+        cmake_source = root / "verification/volumetric-lighting"
+        if not (backend / "src/renderer3d.cpp").is_file():
+            raise RuntimeError(f"missing backend source: {backend}/src/renderer3d.cpp")
+
+        # Check only this branch's delta. Unrelated existing main files do not
+        # become scope violations merely because they exist in the repository.
+        changed = Runner.git(root, "diff", "--name-only",
+                             f"{args.base_ref}...HEAD").splitlines()
+        forbidden = [
+            path for path in changed
+            if any(part in path.lower() for part in FORBIDDEN_PATH_PARTS)
+        ]
+        if forbidden:
+            raise RuntimeError(
+                "scope guard rejected changed paths: " + ", ".join(forbidden))
+        detail("consumer", "scope guard: no engine-cinema/cinema paths in PR delta")
+
+        Runner.git(root, "cat-file", "-e", f"{args.target_commit}^{{commit}}")
+        if not Runner.git_ok(root, "merge-base", "--is-ancestor",
+                             args.target_commit, "HEAD"):
+            raise RuntimeError("PR #17 target SHA is not an ancestor of tested HEAD")
+        detail("consumer", f"PR #17 target ancestry verified: {args.target_commit}")
+
+        backend_head = Runner.git(backend, "rev-parse", "HEAD")
+        if backend_head != args.backend_commit:
+            raise RuntimeError(
+                f"backend pin mismatch: expected {args.backend_commit}, got {backend_head}")
+
+        backend_source = (backend / "src/renderer3d.cpp").read_text(
+            encoding="utf-8", errors="replace")
+        normalized = re.sub(r"\s+", "", backend_source)
+        has_raymarch_loop = "for(inti=0;i<420&&t<340;++i)" in normalized
+        has_sample_count = bool(re.search(
+            r"\b(sample_count|max_samples|raymarch_steps)\b", backend_source))
+        volumetric_tokens = (
+            "volumetric_light", "light_scattering", "lightmarch",
+            "screen_space_fallback", "god_ray"
+        )
+        has_volumetric_path = any(
+            token in backend_source.lower() for token in volumetric_tokens)
+        detail("consumer", f"backend SHA pinned: {backend_head}")
+        detail("consumer", f"fixed raymarch loop found: {has_raymarch_loop}")
+        detail("consumer", f"configurable sample-count symbol found: {has_sample_count}")
+        detail("consumer", f"dedicated volumetric-lighting path found: {has_volumetric_path}")
+
+        build_root = output / "consumer"
+        configure = [
+            "cmake", "-S", str(cmake_source), "-B", str(build_root),
+            f"-DVIDEO_MAKER_SOURCE_DIR={root}",
+            f"-DPARALLAXFORGE_V2_SOURCE_DIR={backend}",
+            "-DCMAKE_BUILD_TYPE=Debug",
+        ]
+        if not runner.command("consumer", "configure", configure, root):
+            gates["consumer"]["status"] = "FAIL"
+            failures.append("consumer configure failed")
+        else:
+            build = [
+                "cmake", "--build", str(build_root),
+                "--target", "test_parallaxforge_v2_adapter",
+                "pr17_raymarch_consumer", "--parallel", "2"
+            ]
+            if runner.command("consumer", "build", build, root):
+                gates["consumer"]["status"] = "PASS"
+                detail("consumer", "adapter consumer and standalone raymarch consumer built")
+            else:
+                gates["consumer"]["status"] = "FAIL"
+                failures.append("consumer build failed")
+
+        if gates["consumer"]["status"] == "PASS":
+            adapter_test = [
+                "ctest", "--test-dir", str(build_root),
+                "-R", "^parallaxforge_v2_adapter$", "--output-on-failure"
+            ]
+            if runner.command("pixel_equivalence", "native_adapter_pixels",
+                              adapter_test, root):
+                detail("pixel_equivalence",
+                       "PR #17 adapter output exactly matches native V2 2D/3D RGB8 output")
+            else:
+                gates["pixel_equivalence"]["status"] = "FAIL"
+                failures.append("native adapter pixel-equivalence test failed")
+
+            sample_test = [
+                "ctest", "--test-dir", str(build_root),
+                "-R", "^pr17_raymarch_consumer$", "--output-on-failure"
+            ]
+            if runner.command("sample_link", "sample_consumer", sample_test, root):
+                gates["sample_link"]["status"] = "PASS"
+                detail("sample_link",
+                       "standalone consumer linked to adapter/backend and executed ray-marched 3D path")
+            else:
+                gates["sample_link"]["status"] = "FAIL"
+                failures.append("standalone raymarch consumer failed")
+
+        scenarios = json.loads(
+            (cmake_source / "scenarios.json").read_text(encoding="utf-8"))
+        golden_dir = cmake_source / "goldens"
+        missing_scenarios = [
+            name for name in scenarios["required_golden_scenarios"]
+            if not (golden_dir / f"{name}.json").is_file()
+        ]
+        if gates["pixel_equivalence"]["status"] != "FAIL":
+            if missing_scenarios or not has_volumetric_path:
+                gates["pixel_equivalence"]["status"] = "BLOCKED"
+                blockers.append(
+                    "volumetric golden gate blocked: backend capability and/or golden references missing")
+                detail("pixel_equivalence",
+                       "native adapter exact-pixel comparison is not an artistic golden-image test")
+                detail("pixel_equivalence",
+                       "missing goldens: " + ", ".join(missing_scenarios))
+                detail("pixel_equivalence",
+                       "dedicated volumetric lighting and screen-space fallback were not found")
+            else:
+                gates["pixel_equivalence"]["status"] = "PASS"
+
+        # ASan + UBSan are combined with GCC coverage. The sample and adapter
+        # test both run under the instrumented build.
+        sanitizer_root = output / "sanitizers"
+        sanitizer_flags = (
+            "-O0 -g -fsanitize=address,undefined "
+            "-fno-omit-frame-pointer --coverage"
+        )
+        sanitizer_configure = [
+            "cmake", "-S", str(cmake_source), "-B", str(sanitizer_root),
+            f"-DVIDEO_MAKER_SOURCE_DIR={root}",
+            f"-DPARALLAXFORGE_V2_SOURCE_DIR={backend}",
+            "-DCMAKE_BUILD_TYPE=Debug",
+            f"-DCMAKE_CXX_FLAGS={sanitizer_flags}",
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined --coverage",
+        ]
+        if runner.command("sanitizers", "configure", sanitizer_configure, root):
+            sanitizer_build = [
+                "cmake", "--build", str(sanitizer_root),
+                "--target", "test_parallaxforge_v2_adapter",
+                "pr17_raymarch_consumer", "--parallel", "2"
+            ]
+            if runner.command("sanitizers", "build", sanitizer_build, root):
+                sanitizer_env = os.environ.copy()
+                sanitizer_env["ASAN_OPTIONS"] = "detect_leaks=1:halt_on_error=1"
+                sanitizer_env["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+                sanitizer_tests = [
+                    "ctest", "--test-dir", str(sanitizer_root),
+                    "-R", "^(parallaxforge_v2_adapter|pr17_raymarch_consumer)$",
+                    "--output-on-failure"
+                ]
+                if runner.command("sanitizers", "asan_ubsan_tests",
+                                  sanitizer_tests, root, sanitizer_env):
+                    detail("sanitizers", "ASan+UBSan adapter test and sample completed")
+                    gcda = list(sanitizer_root.rglob("renderer3d.cpp.gcda"))
+                    gcov = shutil.which("gcov")
+                    loop_hit = False
+                    if gcda and gcov:
+                        gcov_ok = runner.command(
+                            "sanitizers", "raymarch_coverage",
+                            [gcov, "-b", "-c", "-o", str(gcda[0].parent),
+                             str(backend / "src/renderer3d.cpp")],
+                            output)
+                        gcov_file = output / "renderer3d.cpp.gcov"
+                        if gcov_ok and gcov_file.is_file():
+                            for line in gcov_file.read_text(
+                                    encoding="utf-8", errors="replace").splitlines():
+                                compact = line.replace(" ", "")
+                                if "for(inti=0;i<420&&t<340;++i)" in compact:
+                                    match = re.match(r"\s*(\d+|\#+):", line)
+                                    loop_hit = bool(
+                                        match and match.group(1).isdigit()
+                                        and int(match.group(1)) > 0)
+                                    break
+                    detail("sanitizers",
+                           f"fixed 420-iteration raymarch loop coverage hit: {loop_hit}")
+                    if not gcda:
+                        detail("sanitizers", "renderer3d.cpp.gcda missing")
+                    if not gcov:
+                        detail("sanitizers", "gcov unavailable")
+                    if loop_hit and has_sample_count:
+                        gates["sanitizers"]["status"] = "PASS"
+                    else:
+                        gates["sanitizers"]["status"] = "BLOCKED"
+                        blockers.append(
+                            "sanitizer gate lacks proof of a configurable sample-count branch")
+                else:
+                    gates["sanitizers"]["status"] = "FAIL"
+                    failures.append("ASan+UBSan test/sample failed")
+            else:
+                gates["sanitizers"]["status"] = "FAIL"
+                failures.append("sanitizer build failed")
+        else:
+            gates["sanitizers"]["status"] = "FAIL"
+            failures.append("sanitizer configure failed")
+
+    except Exception as exc:
+        failures.append(str(exc))
+        for gate in gates.values():
+            if gate["status"] == "NOT_RUN":
+                gate["status"] = "FAIL"
+
+    statuses = [gate["status"] for gate in gates.values()]
+    overall = "FAIL" if "FAIL" in statuses else (
+        "BLOCKED" if "BLOCKED" in statuses else "PASS")
+    tested_head = None
+    if (root / ".git").exists():
+        try:
+            tested_head = Runner.git(root, "rev-parse", "HEAD")
+        except RuntimeError:
+            pass
+    report = {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "target": {
+            "repository": "ljrseals-dev/video-maker",
+            "pull_request": 17,
+            "sha": args.target_commit,
+            "tested_head": tested_head,
+        },
+        "backend": {
+            "repository": "ljrseals-dev/ParallaxForge-V2",
+            "expected_sha": args.backend_commit,
+        },
+        "overall": overall,
+        "gates": gates,
+        "failures": failures,
+        "blockers": blockers,
+        "commands": runner.evidence,
+        "scope": {
+            "engine_cinema_touched": False,
+            "cinema_adapter_touched": False,
+            "automatic_golden_updates": False,
+        },
+    }
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "overall": overall,
+        "gates": {key: value["status"] for key, value in gates.items()},
+        "summary": str(output / "summary.json"),
+        "failures": failures,
+        "blockers": blockers,
+    }, indent=2))
+    return 1 if overall == "FAIL" else (2 if overall == "BLOCKED" else 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

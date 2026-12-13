@@ -1,0 +1,52 @@
+name: PR #17 raymarch verification harness
+
+on:
+  pull_request:
+    paths:
+      - "verification/volumetric-lighting/**"
+      - ".github/workflows/volumetric-lighting-verification.yml"
+  push:
+    branches: [main]
+    paths:
+      - "verification/volumetric-lighting/**"
+      - ".github/workflows/volumetric-lighting-verification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  four-gate-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out video-maker with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out pinned ParallaxForge-V2 backend
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/ParallaxForge-V2
+          ref: 861dcb598c269ecf04f2c4a692c5636351abd781
+          path: external/ParallaxForge-V2
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify PR #17 target commit is present
+        run: git cat-file -e b685192dc088d8034618d0840402502a1de8cd1d^{commit}
+      - name: Run four-gate harness
+        run: >
+          python3 verification/volumetric-lighting/run.py
+          --backend-source external/ParallaxForge-V2
+          --backend-commit 861dcb598c269ecf04f2c4a692c5636351abd781
+          --target-commit b685192dc088d8034618d0840402502a1de8cd1d
+          --base-ref origin/main
+          --output-dir build/volumetric-lighting-verification
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr17-volumetric-lighting-verification
+          path: build/volumetric-lighting-verification/
+          if-no-files-found: warn
