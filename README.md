@@ -67,19 +67,52 @@ repository is private, its CI matrix requires repository variable
 `ENGINE_CINEMA_READ_ENABLED=true` and secret `ENGINE_CINEMA_READ_TOKEN`.
 See [ENGINE_CINEMA_ADAPTER.md](docs/ENGINE_CINEMA_ADAPTER.md).
 
-## Optional external backend adapters
+## Optional Unrealistic Engine backend
 
-The first external backend bridge is the optional C++20
-[engine-cinema adapter](docs/ENGINE_CINEMA_ADAPTER.md). It calls the real
-nine-stage CPU reference renderer and copies its final frame into the unified
-framebuffer. It remains opt-in: the default C++17 build has no engine-cinema
-dependency. The adapter is serial and preserves the backend's unspecified RGB
-primaries rather than inventing a color-space conversion. It has not yet been
-built in a consuming superbuild or benchmarked.
+An opt-in adapter connects the external
+[Unrealistic Engine](https://github.com/ljrseals-dev/Unrealistic-Engine)
+`eng::World` / `eng::View` CPU Canvas path to the unified framebuffer. It
+uses the backend's real simulation step and `World::Draw`, converts its
+8-bit RGB output to normalized float RGBA, and explicitly remains serial.
+This is display-referred RGB, not linear HDR. The adapter does not vendor or
+modify the engine. The default build has no external dependency; see
+[UNREALISTIC_ENGINE_ADAPTER.md](docs/UNREALISTIC_ENGINE_ADAPTER.md) for the
+opt-in build and smoke-test command.
+
+## Optional ParallaxForge backend
+
+The C++23 adapter bridges ParallaxForge's actual CPU renderers into the
+unified RGBA32F framebuffer: layered 2D/2.5D via `pf::Renderer::render`
+and perspective 3D via `pf::Renderer::render_3d_demo`. Both preserve the
+native RGB8 pixels as normalized float RGB with opaque alpha. The adapter
+declares serial execution and rejects partial-frame targets; it does not
+pretend the full-frame backend exposes a tile API or linear HDR output.
+ParallaxForge remains an external build dependency and is not modified.
+The default project remains C++17; enable the optional C++23 test with
+`UE_ENABLE_PARALLAXFORGE_ADAPTER=ON` and
+`UE_PARALLAXFORGE_SOURCE_DIR=/path/to/Parallaxforge`. See
+[PARALLAXFORGE_ADAPTER.md](docs/PARALLAXFORGE_ADAPTER.md) for the exact-pixel
+test and integration boundaries.
+
+## Optional ParallaxForge-V2 backend
+
+A separate C++23 adapter connects ParallaxForge-V2's seven-plane 2D renderer
+and ray-marched 3D renderer to the unified framebuffer. V2 internally
+parallelizes rows with `std::jthread`, so the adapter advertises
+`InternalParallel` and calls each full-frame renderer once. It preserves
+the backend's final sRGB RGB8 values as normalized float channels with
+opaque alpha and rejects partial-frame targets. The V2 integration has its
+own isolated build because V1 and V2 export the same `pf` namespace,
+include paths, and CMake target name; CMake prevents enabling both at once.
+The default C++17 build remains dependency-free. Enable the optional adapter
+with `UE_ENABLE_PARALLAXFORGE_V2_ADAPTER=ON` and
+`UE_PARALLAXFORGE_V2_SOURCE_DIR=/path/to/ParallaxForge-V2`. See
+[PARALLAXFORGE_V2_ADAPTER.md](docs/PARALLAXFORGE_V2_ADAPTER.md) for build
+instructions and exact-pixel validation boundaries.
 
 ## Mathematical video-quality evaluation
 
-The new `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
+The `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
 
 - MSE across all supplied channels.
 - PSNR in dB with configurable peak value; identical frames correctly return positive infinity.
@@ -108,7 +141,15 @@ const auto q = im::evaluate_quality(ref, rec, 1.0, 8);
 - Optional bitrate and minimum-SSIM constraints.
 - Selection only from measured candidate records; it never fabricates quality or bitrate estimates.
 
-The `evaluate_encoding_grid` runner now calls a caller-supplied measurement adapter once for every candidate, validates that the returned evidence belongs to that candidate, and selects the best feasible result. The adapter is where a real encoder/decoder and aligned frame-metric pipeline must run; exceptions abort the search rather than silently dropping failed candidates. The runner does not itself launch FFmpeg, decode frames, or connect to Brute Genius. No benchmark is claimed until an adapter has measured real footage. The optimizer's lambda and bitrate scale must be calibrated for the target workload.
+The `evaluate_encoding_grid` runner calls a caller-supplied measurement adapter
+once for every candidate, validates that returned evidence belongs to that
+candidate, and selects the best feasible result. The adapter is where a real
+encoder/decoder and aligned frame-metric pipeline must run; exceptions abort
+the search rather than silently dropping failed candidates. The runner does
+not itself launch FFmpeg, decode frames, or connect to Brute Genius. No
+benchmark is claimed until an adapter has measured real footage. The
+optimizer's lambda and bitrate scale must be calibrated for the target
+workload.
 
 ## Video Maker: HD to 2045+
 
@@ -210,25 +251,21 @@ MIT (same as Unrealistic Engine / procedural-anim).
 - AMPAS aces-dev transforms
 - Narkowicz filmic approximation
 
-
 ## FFmpeg measured optimization adapter
 
-`include/eng/ffmpeg_evaluator.hpp` provides `FfmpegRateDistortionMeasurer` for use as the callback to `evaluate_encoding_grid`. It invokes FFmpeg with an argv vector (no shell interpolation), encodes each candidate, decodes the source and result to RGB24 at matching dimensions, rejects empty, truncated, or frame-count-mismatched streams, and computes per-frame MSE, PSNR, and the documented block-window SSIM.
+`include/eng/ffmpeg_evaluator.hpp` provides `FfmpegRateDistortionMeasurer`
+for use as the callback to `evaluate_encoding_grid`. It invokes FFmpeg with
+an argv vector (no shell interpolation), encodes each candidate, decodes the
+source and result to RGB24 at matching dimensions, rejects empty, truncated,
+or frame-count-mismatched streams, and computes per-frame MSE, PSNR, and the
+documented block-window SSIM.
 
-Example:
-
-```cpp
-#include "eng/ffmpeg_evaluator.hpp"
-
-eng::FfmpegEvaluationOptions options;
-options.input_path = "source.mp4";
-options.duration_seconds = 12.0;
-eng::FfmpegRateDistortionMeasurer measure(options);
-auto result = eng::evaluate_encoding_grid(grid, measure, constraints);
-```
-
-This adapter currently strips audio, uses configured duration for bitrate, requires FFmpeg and a writable temporary directory, and supports POSIX process launching only. Frame order and count are checked, but exact timestamp-level VFR alignment is not yet implemented. VMAF is not included. The adapter has not been benchmarked on real footage; no performance or quality gain is claimed.
-
+This adapter currently strips audio, uses configured duration for bitrate,
+requires FFmpeg and a writable temporary directory, and supports POSIX
+process launching only. Frame order and count are checked, but exact
+timestamp-level VFR alignment is not yet implemented. VMAF is not included.
+The adapter has not been benchmarked on real footage; no performance or
+quality gain is claimed.
 
 ## Text-to-video parameter search
 
