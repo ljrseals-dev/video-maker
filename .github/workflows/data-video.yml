@@ -10,9 +10,11 @@ on:
       - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
       - "tests/test_unrealistic_engine_adapter.cpp"
+      - "tests/test_procedural_anim_adapter.cpp"
       - "tests/test_parallaxforge_adapter.cpp"
       - "tests/test_parallaxforge_v2_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
+      - "docs/PROCEDURAL_ANIM_ADAPTER.md"
       - "docs/PARALLAXFORGE_ADAPTER.md"
       - "docs/PARALLAXFORGE_V2_ADAPTER.md"
       - "data-video/**"
@@ -79,6 +81,29 @@ jobs:
         run: cmake --build build-ue-adapter --target test_unrealistic_engine_adapter --parallel 2
       - name: Run adapter smoke test
         run: ctest --test-dir build-ue-adapter -R unrealistic_engine_adapter --output-on-failure
+
+  procedural-anim-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out video-maker
+        uses: actions/checkout@v4
+      - name: Check out procedural-anim headers
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/procedural-anim
+          ref: main
+          path: external/procedural-anim
+      - name: Configure optional C++17 adapter
+        run: >
+          cmake -S . -B build-procedural-anim
+          -DCMAKE_BUILD_TYPE=Release
+          -DUE_BUILD_TESTS=ON
+          -DUE_ENABLE_PROCEDURAL_ANIM_ADAPTER=ON
+          -DUE_PROCEDURAL_ANIM_INCLUDE_DIR=${{ github.workspace }}/external/procedural-anim/include
+      - name: Build adapter smoke test
+        run: cmake --build build-procedural-anim --target test_procedural_anim_adapter --parallel 2
+      - name: Compare adapter output to native procedural-anim Canvas
+        run: ctest --test-dir build-procedural-anim -R procedural_anim_adapter --output-on-failure
 
   parallaxforge-adapter:
     runs-on: ubuntu-latest
