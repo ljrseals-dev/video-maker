@@ -1,0 +1,36 @@
+name: Procedural data-video
+
+on:
+  pull_request:
+    paths:
+      - "include/im/**"
+      - "examples/data_video_demo.cpp"
+      - "tests/test_data_video.cpp"
+      - "data-video/**"
+      - ".github/workflows/data-video.yml"
+  push:
+    branches: [main]
+    paths:
+      - "include/im/**"
+      - "examples/data_video_demo.cpp"
+      - "tests/test_data_video.cpp"
+      - "data-video/**"
+      - ".github/workflows/data-video.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  data-video-cxx17:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure isolated C++17 build
+        run: cmake -S data-video -B build-data-video -DCMAKE_BUILD_TYPE=Release
+      - name: Build demo and contract tests
+        run: cmake --build build-data-video --parallel 2
+      - name: Run round-trip contract tests
+        run: ctest --test-dir build-data-video --output-on-failure
+      - name: Run synthetic demonstration
+        run: ./build-data-video/ue_data_video_demo 3
