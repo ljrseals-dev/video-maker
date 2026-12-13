@@ -10,7 +10,9 @@ on:
       - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
       - "tests/test_unrealistic_engine_adapter.cpp"
+      - "tests/test_parallaxforge_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
+      - "docs/PARALLAXFORGE_ADAPTER.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -26,7 +28,9 @@ on:
       - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
       - "tests/test_unrealistic_engine_adapter.cpp"
+      - "tests/test_parallaxforge_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
+      - "docs/PARALLAXFORGE_ADAPTER.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -51,7 +55,6 @@ jobs:
       - name: Run synthetic demonstration
         run: ./build-data-video/ue_data_video_demo 3
 
-
   unrealistic-engine-adapter:
     runs-on: ubuntu-latest
     steps:
@@ -74,6 +77,29 @@ jobs:
         run: cmake --build build-ue-adapter --target test_unrealistic_engine_adapter --parallel 2
       - name: Run adapter smoke test
         run: ctest --test-dir build-ue-adapter -R unrealistic_engine_adapter --output-on-failure
+
+  parallaxforge-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out video-maker
+        uses: actions/checkout@v4
+      - name: Check out ParallaxForge source
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/Parallaxforge
+          ref: main
+          path: external/Parallaxforge
+      - name: Configure optional C++23 adapter
+        run: >
+          cmake -S . -B build-parallaxforge
+          -DCMAKE_BUILD_TYPE=Release
+          -DUE_BUILD_TESTS=ON
+          -DUE_ENABLE_PARALLAXFORGE_ADAPTER=ON
+          -DUE_PARALLAXFORGE_SOURCE_DIR=${{ github.workspace }}/external/Parallaxforge
+      - name: Build native backend and adapter test
+        run: cmake --build build-parallaxforge --target test_parallaxforge_adapter --parallel 2
+      - name: Compare adapter output to native renderer
+        run: ctest --test-dir build-parallaxforge -R parallaxforge_adapter --output-on-failure
 
   unified-render-contract:
     runs-on: ubuntu-latest
