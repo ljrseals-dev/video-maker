@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
 
     Resolution res = Resolution::parse(res_str);
     if (res.width <= 0 || res.height <= 0) {
-        std::cerr << "Resolution dimensions must be positive\\n";
+        std::cerr << "Resolution dimensions must be positive\n";
         return 1;
     }
     Timeline tl(0.0, duration, fps);
@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
             renderer, ue::integration::SceneData{}, frame_buffer, render_config);
         if (!render.success) {
             std::cerr << "Render failed at frame " << f << ": "
-                      << render.error_message << "\\n";
+                      << render.error_message << "\n";
             return 1;
         }
         const float* frame = frame_buffer.pixels().data();
