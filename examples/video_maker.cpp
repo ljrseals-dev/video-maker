@@ -1,4 +1,5 @@
 // Unrealistic Video Maker – minimal CLI demonstration
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // Builds a short deterministic sequence and writes PNG frames + sidecar.
 // Compile: g++ -std=c++17 -O2 -Iinclude examples/video_maker.cpp -o ue_video_maker
 // MIT License.
