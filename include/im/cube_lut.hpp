@@ -121,10 +121,20 @@ inline CubeLut load_cube_lut(std::istream& input) {
 inline bool apply_cube_lut(ue::integration::FramebufferView view,
                            const CubeLut& lut) noexcept {
     if(!view.valid() || !lut.valid()) return false;
+    // Validate all source and mapped values before writing any pixel.
+    for(std::uint32_t y=0;y<view.height;++y) {
+        const float* pixels=view.row(y);
+        for(std::uint32_t x=0;x<view.width;++x) {
+            const std::size_t i=static_cast<std::size_t>(x)*4u;
+            for(int c=0;c<4;++c) if(!std::isfinite(pixels[i+c])) return false;
+            const Color3f out=lut.sample({pixels[i],pixels[i+1],pixels[i+2]});
+            if(!std::isfinite(out.r)||!std::isfinite(out.g)||!std::isfinite(out.b)) return false;
+        }
+    }
     for(std::uint32_t y=0;y<view.height;++y) {
         float* pixels=view.row(y);
         for(std::uint32_t x=0;x<view.width;++x) {
-            const std::size_t i=static_cast<std::size_t>(x)*4;
+            const std::size_t i=static_cast<std::size_t>(x)*4u;
             const Color3f out=lut.sample({pixels[i],pixels[i+1],pixels[i+2]});
             pixels[i]=out.r; pixels[i+1]=out.g; pixels[i+2]=out.b;
         }
