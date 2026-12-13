@@ -25,7 +25,9 @@ def canonical_id(prompt: str, params: dict[str, Any]) -> str:
 
 def estimate_cost_usd(candidates: int, seconds_per_candidate: float,
                       usd_per_hour: float) -> float:
-    if candidates < 0 or seconds_per_candidate <= 0 or usd_per_hour < 0:
+    if (candidates < 0 or not math.isfinite(seconds_per_candidate)
+            or not math.isfinite(usd_per_hour)
+            or seconds_per_candidate <= 0 or usd_per_hour < 0):
         raise ValueError("Invalid cost-estimation inputs")
     return candidates * seconds_per_candidate * usd_per_hour / 3600.0
 
@@ -80,6 +82,10 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError("Prompt, positive --limit and positive runtime reservation are required")
     if not math.isfinite(args.max_cost_usd) or args.max_cost_usd < 0:
         raise ValueError("--max-cost-usd must be finite and non-negative")
+    if args.usd_per_hour is not None and (
+        not math.isfinite(args.usd_per_hour) or args.usd_per_hour < 0
+    ):
+        raise ValueError("--usd-per-hour must be finite and non-negative")
     space = load_space(args.search_space)
     total = count_combinations(space)
     if total > MAX_COMBINATIONS:
@@ -98,6 +104,7 @@ def run(args: argparse.Namespace) -> int:
             "mode": "dry-run", "total_combinations": total,
             "selected_candidates": len(candidates), "estimated_cost_usd": estimate,
             "max_cost_usd": args.max_cost_usd,
+            "within_budget": estimate is None or estimate <= args.max_cost_usd,
             "enumerator": "Brute Genius" if args.brute_genius_root else "local compatible fallback",
             "model_loaded": False, "inference_started": False,
         }, indent=2))
@@ -110,6 +117,8 @@ def run(args: argparse.Namespace) -> int:
     if not args.dover_repo:
         raise ValueError("--dover-repo is required; no substitute metric is silently selected")
     results_path = output_dir / "results.jsonl"
+    if results_path.exists() and not args.resume:
+        raise RuntimeError("results.jsonl already exists; choose a new output directory or pass --resume")
     completed = load_completed(results_path) if args.resume else set()
     prior_cost = 0.0
     if args.resume and results_path.exists():
