@@ -14,6 +14,7 @@
 #include "ue_integration/framebuffer.hpp"
 #include "ue_integration/adapters/procedural_gradient_renderer.hpp"
 #include "ue_integration/adapters/meteor_shower_city_renderer.hpp"
+#include "ue_integration/adapters/underwater_caustics_renderer.hpp"
 
 #include <iostream>
 #include <string>
@@ -94,7 +95,7 @@ int main(int argc, char** argv) {
     }
     Timeline tl(0.0, duration, fps);
 
-    if (scene_name != "gradient" && scene_name != "meteor-city") {
+    if (scene_name != "gradient" && scene_name != "meteor-city" && scene_name != "underwater") {
         std::cerr << "Unknown scene: " << scene_name << "\\n";
         return 1;
     }
@@ -174,6 +175,8 @@ int main(int argc, char** argv) {
         std::unique_ptr<ue::integration::RendererInterface> renderer;
         if (scene_name == "meteor-city")
             renderer = std::make_unique<ue::integration::MeteorShowerCityRenderer>(t);
+        else if (scene_name == "underwater")
+            renderer = std::make_unique<ue::integration::UnderwaterCausticsRenderer>(t);
         else
             renderer = std::make_unique<ue::integration::ProceduralGradientRenderer>(t);
         const auto render = ue::integration::execute_render(

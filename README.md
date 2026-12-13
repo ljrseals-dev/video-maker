@@ -131,6 +131,26 @@ This is an explicitly stylized 2D procedural renderer, not a physically based
 covered by `meteor_shower_city_contract`. See
 [METEOR_SHOWER_CITY_SAMPLE.md](docs/METEOR_SHOWER_CITY_SAMPLE.md).
 
+## Animation sample: underwater caustics
+
+A third deterministic CPU-rendered scene is available with
+`--scene underwater`. It layers animated caustic interference, drifting
+surface light shafts, suspended particles, blue-green depth haze, and a
+stylized sandy seabed. Use `--animate-look` for the existing warm-to-cool
+grading transition:
+
+```sh
+./build/ue_video_maker --scene underwater --animate-look \
+  --res 1080p --fps 24 --duration 6 --backend png \
+  --out frames/underwater_%06d.png
+```
+
+This is a stylized 2D procedural renderer with analytic screen-space lighting,
+not a physical fluid simulation or true 3D volumetric renderer. Its
+determinism and full-frame/tiled equivalence are covered by
+`underwater_caustics_contract`. See
+[UNDERWATER_CAUSTICS_SAMPLE.md](docs/UNDERWATER_CAUSTICS_SAMPLE.md).
+
 ## Mathematical video-quality evaluation
 
 The `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
