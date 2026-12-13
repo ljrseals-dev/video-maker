@@ -1,0 +1,34 @@
+name: Unified rendering contract
+
+on:
+  pull_request:
+    paths:
+      - "include/ue_integration/**"
+      - "tests/test_unified_render_contract.cpp"
+      - "CMakeLists.txt"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
+      - ".github/workflows/unified-render-contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - "include/ue_integration/**"
+      - "tests/test_unified_render_contract.cpp"
+      - "CMakeLists.txt"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
+      - ".github/workflows/unified-render-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cxx17-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure C++17 project
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUE_BUILD_TESTS=ON
+      - name: Build all project targets
+        run: cmake --build build --parallel 2
+      - name: Run all tests
+        run: ctest --test-dir build --output-on-failure
