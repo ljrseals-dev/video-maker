@@ -109,12 +109,21 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError("--usd-per-hour must be finite and non-negative")
     if not args.dover_repo:
         raise ValueError("--dover-repo is required; no substitute metric is silently selected")
-    reserve = estimate_cost_usd(len(candidates), args.seconds_per_candidate, args.usd_per_hour)
-    if reserve > args.max_cost_usd:
-        raise RuntimeError(f"Budget preflight rejected: reserve {reserve:.4f} USD exceeds ceiling {args.max_cost_usd:.4f} USD")
-
     results_path = output_dir / "results.jsonl"
     completed = load_completed(results_path) if args.resume else set()
+    prior_cost = 0.0
+    if args.resume and results_path.exists():
+        for line in results_path.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            if item.get("status") == "complete":
+                prior_cost += float(item.get("estimated_compute_cost_usd", 0.0))
+    pending = [item for item in candidates if canonical_id(args.prompt, item) not in completed]
+    reserve = estimate_cost_usd(len(pending), args.seconds_per_candidate, args.usd_per_hour)
+    if prior_cost + reserve > args.max_cost_usd:
+        raise RuntimeError(
+            f"Budget preflight rejected: prior spend plus reserve {prior_cost + reserve:.4f} USD "
+            f"exceeds ceiling {args.max_cost_usd:.4f} USD"
+        )
     from motif_inference import MotifGenerator
     from vqa_scorer import score_dover
     generator = MotifGenerator(memory_mode=args.memory_mode)
@@ -126,8 +135,9 @@ def run(args: argparse.Namespace) -> int:
             print(f"[{index}/{len(candidates)}] complete already: {cid}")
             continue
         reserve_one = estimate_cost_usd(1, args.seconds_per_candidate, args.usd_per_hour)
-        if actual_cost + reserve_one > args.max_cost_usd:
+        if prior_cost + actual_cost + reserve_one > args.max_cost_usd:
             raise RuntimeError("Budget reserve exhausted before next candidate")
+        budget_overrun = False
         video_path = output_dir / f"{cid}.mp4"
         record: dict[str, Any] = {
             "candidate_id": cid, "index": index, "params": params,
@@ -148,8 +158,10 @@ def run(args: argparse.Namespace) -> int:
             candidate_cost = estimate_cost_usd(
                 1, metrics.generation_time_s + vqa_time, args.usd_per_hour)
             actual_cost += candidate_cost
+            budget_overrun = prior_cost + actual_cost > args.max_cost_usd
             record.update({
-                "status": "complete", "vqa_score": score, "vqa_components": components,
+                "status": "complete", "budget_overrun": budget_overrun,
+                "vqa_score": score, "vqa_components": components,
                 "generation_time_s": metrics.generation_time_s, "vqa_time_s": vqa_time,
                 "elapsed_time_s": elapsed, "vram_peak_bytes": metrics.vram_peak_bytes,
                 "vram_peak_gib": round(metrics.vram_peak_bytes / (1024 ** 3), 3),
@@ -163,6 +175,11 @@ def run(args: argparse.Namespace) -> int:
             record.update({"status": "failed", "error_type": type(exc).__name__, "error": str(exc)})
             append_jsonl(results_path, record)
             raise
+        if budget_overrun:
+            raise RuntimeError(
+                "Measured runtime exceeded the cost reservation after this candidate; "
+                "its result was saved and no further candidate will run"
+            )
 
     records = []
     if results_path.exists():
