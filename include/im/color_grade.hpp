@@ -171,9 +171,19 @@ private:
 // RGBA float framebuffer helpers. Invalid inputs fail without partial writes.
 inline bool apply_grade(float* rgba, std::size_t pixel_count,
                         const GradeParams& p) noexcept {
-    if ((!rgba && pixel_count != 0) || !valid_grade(p)) return false;
+    if ((!rgba && pixel_count != 0) || !valid_grade(p) ||
+        pixel_count > std::numeric_limits<std::size_t>::max() / 4u) return false;
+    // Preflight the entire frame so malformed samples or overflow cannot leave
+    // a partially graded image behind.
     for (std::size_t i = 0; i < pixel_count; ++i) {
-        const std::size_t k = i * 4;
+        const std::size_t k = i * 4u;
+        const float values[] = {rgba[k],rgba[k+1],rgba[k+2],rgba[k+3]};
+        for (float v : values) if (!std::isfinite(v)) return false;
+        const Color3f out = grade_rgb({values[0],values[1],values[2]}, p);
+        if (!std::isfinite(out.r) || !std::isfinite(out.g) || !std::isfinite(out.b)) return false;
+    }
+    for (std::size_t i = 0; i < pixel_count; ++i) {
+        const std::size_t k = i * 4u;
         const Color3f out = grade_rgb({rgba[k], rgba[k+1], rgba[k+2]}, p);
         rgba[k] = out.r; rgba[k+1] = out.g; rgba[k+2] = out.b;
     }
@@ -182,9 +192,19 @@ inline bool apply_grade(float* rgba, std::size_t pixel_count,
 
 inline bool apply_lut(float* rgba, std::size_t pixel_count,
                       const Lut3D& lut) noexcept {
-    if ((!rgba && pixel_count != 0) || !lut.valid()) return false;
+    if ((!rgba && pixel_count != 0) || !lut.valid() ||
+        pixel_count > std::numeric_limits<std::size_t>::max() / 4u) return false;
     for (std::size_t i = 0; i < pixel_count; ++i) {
-        const std::size_t k = i * 4;
+        const std::size_t k = i * 4u;
+        for (int c = 0; c < 4; ++c) if (!std::isfinite(rgba[k+c])) return false;
+        const Color3f in{rgba[k], rgba[k+1], rgba[k+2]};
+        const float scale = std::max(1.0f, std::max(in.r, std::max(in.g, in.b)));
+        const Color3f mapped = lut.sample({in.r/scale, in.g/scale, in.b/scale});
+        if (!std::isfinite(mapped.r*scale) || !std::isfinite(mapped.g*scale) ||
+            !std::isfinite(mapped.b*scale)) return false;
+    }
+    for (std::size_t i = 0; i < pixel_count; ++i) {
+        const std::size_t k = i * 4u;
         const Color3f in{rgba[k], rgba[k+1], rgba[k+2]};
         const float scale = std::max(1.0f, std::max(in.r, std::max(in.g, in.b)));
         const Color3f mapped = lut.sample({in.r/scale, in.g/scale, in.b/scale});
