@@ -66,6 +66,30 @@ int main() {
     catch (const std::length_error&) { limit_rejected = true; }
     CHECK(limit_rejected);
 
+    // The runner invokes the measurement callback once per enumerated choice.
+    grid.crfs = {18, 24};
+    grid.presets = {"fast"};
+    grid.resolutions = {{1280,720}};
+    std::size_t calls = 0;
+    const auto run = eng::evaluate_encoding_grid(grid, [&](const eng::EncodingCandidate& c) {
+        ++calls;
+        return eng::CandidateMeasurement{c, c.crf == 18 ? 900.0 : 500.0,
+            c.crf == 18 ? 0.98 : 0.95, c.crf == 18 ? 42.0 : 36.0,
+            c.crf == 18 ? 1000000u : 600000u, c.crf == 18 ? 2.0 : 1.0};
+    }, options);
+    CHECK(calls == 2);
+    CHECK(run.measurements.size() == 2);
+    CHECK(run.has_selection());
+    CHECK(run.best() != nullptr && run.best()->candidate.crf == 24);
+
+    bool wrong_candidate_rejected = false;
+    try {
+        (void)eng::evaluate_encoding_grid(grid, [](const eng::EncodingCandidate&) {
+            return eng::CandidateMeasurement{};
+        });
+    } catch (const std::invalid_argument&) { wrong_candidate_rejected = true; }
+    CHECK(wrong_candidate_rejected);
+
     if (failures) return 1;
     std::cout << "All video quality tests passed\n";
     return 0;

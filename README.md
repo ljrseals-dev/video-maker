@@ -64,7 +64,7 @@ const auto q = im::evaluate_quality(ref, rec, 1.0, 8);
 - Optional bitrate and minimum-SSIM constraints.
 - Selection only from measured candidate records; it never fabricates quality or bitrate estimates.
 
-This finite grid is the adapter boundary for Brute Genius: pass the enumerated discrete choices to its exhaustive search and return measured candidate scores. No Brute Genius network/API client is bundled, and candidate generation alone does not execute FFmpeg or claim an encode has been benchmarked. The optimizer's lambda and bitrate scale must be calibrated for the target workload.
+The `evaluate_encoding_grid` runner now calls a caller-supplied measurement adapter once for every candidate, validates that the returned evidence belongs to that candidate, and selects the best feasible result. The adapter is where a real encoder/decoder and aligned frame-metric pipeline must run; exceptions abort the search rather than silently dropping failed candidates. The runner does not itself launch FFmpeg, decode frames, or connect to Brute Genius. No benchmark is claimed until an adapter has measured real footage. The optimizer's lambda and bitrate scale must be calibrated for the target workload.
 
 ## Video Maker: HD to 2045+
 

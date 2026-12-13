@@ -76,9 +76,8 @@ inline const CandidateMeasurement* best_rate_distortion_candidate(
     return best;
 }
 
-// Cartesian candidate grid. This is the same finite, exhaustive-search
-// contract expected by Brute Genius: enumerate every allowed combination;
-// measure/score only after a real encoder run has produced evidence.
+// Cartesian candidate grid. Every permitted combination is enumerated in a
+// stable order; the hard limit prevents accidental combinatorial explosions.
 struct EncodingGrid {
     std::vector<int> crfs{18, 22, 26, 30};
     std::vector<std::string> presets{"medium", "slow"};
@@ -91,7 +90,8 @@ struct EncodingGrid {
         std::size_t count = 1;
         const std::size_t dims[] = {crfs.size(), presets.size(), resolutions.size(), pixel_formats.size()};
         for (std::size_t d : dims) {
-            if (count > hard_limit / d) throw std::length_error("EncodingGrid exceeds hard candidate limit");
+            if (d == 0 || count > hard_limit / d)
+                throw std::length_error("EncodingGrid exceeds hard candidate limit");
             count *= d;
         }
         std::vector<EncodingCandidate> out;
@@ -106,5 +106,47 @@ struct EncodingGrid {
         return out;
     }
 };
+
+struct RateDistortionSearchResult {
+    static constexpr std::size_t no_selection = std::numeric_limits<std::size_t>::max();
+    std::vector<CandidateMeasurement> measurements;
+    std::size_t best_index = no_selection;
+
+    bool has_selection() const noexcept { return best_index < measurements.size(); }
+    const CandidateMeasurement* best() const noexcept {
+        return has_selection() ? &measurements[best_index] : nullptr;
+    }
+};
+
+// The callback must perform the real encode/decode/measurement work and
+// return evidence for exactly the candidate it was given. Exceptions abort
+// the search; failed candidates are never silently omitted or scored as zero.
+template <class Measure>
+RateDistortionSearchResult evaluate_encoding_grid(
+    const EncodingGrid& grid, Measure&& measure,
+    const RateDistortionOptions& options = {},
+    std::size_t hard_limit = 4096) {
+    const auto candidates = grid.enumerate(hard_limit);
+    RateDistortionSearchResult result;
+    result.measurements.reserve(candidates.size());
+
+    double best_score = std::numeric_limits<double>::infinity();
+    for (const auto& candidate : candidates) {
+        CandidateMeasurement m = measure(candidate);
+        if (!(m.candidate == candidate))
+            throw std::invalid_argument("Measurement callback returned a different candidate");
+        if (m.output_bytes == 0 || !std::isfinite(m.encode_seconds) ||
+            m.encode_seconds < 0.0 || std::isnan(m.psnr_db))
+            throw std::invalid_argument("Measurement callback returned invalid encode evidence");
+
+        const double score = rate_distortion_score(m, options);
+        result.measurements.push_back(std::move(m));
+        if (score < best_score) {
+            best_score = score;
+            result.best_index = result.measurements.size() - 1;
+        }
+    }
+    return result;
+}
 
 } // namespace eng
