@@ -77,6 +77,23 @@ int main() {
     truncated[11] = static_cast<std::uint8_t>(truncated_size >> 24u);
     CHECK(inspect_glb(truncated).error == GlbError::TruncatedChunkPayload);
 
+    auto misaligned = make_glb(false);
+    misaligned[12] = 3u;
+    CHECK(inspect_glb(misaligned).error == GlbError::MisalignedChunkLength);
+
+    auto duplicate_json = make_glb(false);
+    chunk(duplicate_json, "JSON", {'{',' ','}' ,' '});
+    const std::uint32_t duplicate_size = static_cast<std::uint32_t>(duplicate_json.size());
+    duplicate_json[8] = static_cast<std::uint8_t>(duplicate_size);
+    duplicate_json[9] = static_cast<std::uint8_t>(duplicate_size >> 8u);
+    duplicate_json[10] = static_cast<std::uint8_t>(duplicate_size >> 16u);
+    duplicate_json[11] = static_cast<std::uint8_t>(duplicate_size >> 24u);
+    CHECK(inspect_glb(duplicate_json).error == GlbError::DuplicateJsonChunk);
+
+    auto bin_first = make_glb(false);
+    bin_first[16] = 'B'; bin_first[17] = 'I'; bin_first[18] = 'N'; bin_first[19] = 0;
+    CHECK(inspect_glb(bin_first).error == GlbError::JsonChunkNotFirst);
+
     auto trailing_header = make_glb(false);
     trailing_header.insert(trailing_header.end(), {1,2,3,4});
     const std::uint32_t trailing_size = static_cast<std::uint32_t>(trailing_header.size());
