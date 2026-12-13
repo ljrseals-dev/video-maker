@@ -52,12 +52,12 @@ def validate_args(args: argparse.Namespace) -> None:
         raise ValueError("Prompt must not be empty")
     if args.width < 64 or args.height < 64 or args.width % 32 or args.height % 32:
         raise ValueError("Stage-1 width and height must be >=64 and divisible by 32")
-    if args.frames < 9 or args.fps <= 0 or args.steps < 1:
-        raise ValueError("Invalid frames, fps, or inference steps")
+    if args.frames < 9 or (args.frames - 1) % 8 != 0 or not math.isfinite(args.fps) or args.fps <= 0 or args.steps < 1:
+        raise ValueError("Frames must be 8k+1; fps and inference steps must be positive")
     if not math.isfinite(args.guidance_scale) or args.guidance_scale < 0:
         raise ValueError("guidance scale must be finite and non-negative")
-    if args.width * 2 > 3840 or args.height * 2 > 2160:
-        raise ValueError("Two-stage output is capped at 3840x2160 in this runner")
+    if args.width * 2 > 3840 or args.height * 2 > 2176:
+        raise ValueError("Two-stage output is capped at 3840x2176 in this runner")
 
 
 def generate(args: argparse.Namespace) -> dict[str, Any]:
