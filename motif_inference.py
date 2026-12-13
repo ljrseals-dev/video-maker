@@ -40,6 +40,7 @@ class MotifGenerator:
         self.local_files_only = local_files_only
         self._pipe: Any = None
         self._torch: Any = None
+        self._apg_type: Any = None
         self._export_to_video: Any = None
 
     def load(self) -> None:
@@ -47,7 +48,7 @@ class MotifGenerator:
             return
         try:
             import torch
-            from diffusers import MotifVideoPipeline
+            from diffusers import AdaptiveProjectedGuidance, MotifVideoPipeline
             from diffusers.utils import export_to_video
         except ImportError as exc:
             raise RuntimeError("Install requirements-t2v.txt in a compatible CUDA environment") from exc
@@ -61,7 +62,8 @@ class MotifGenerator:
             pipe.enable_model_cpu_offload()
         else:
             pipe = pipe.to("cuda")
-        self._torch, self._pipe, self._export_to_video = torch, pipe, export_to_video
+        self._torch, self._pipe = torch, pipe
+        self._apg_type, self._export_to_video = AdaptiveProjectedGuidance, export_to_video
 
     def generate(self, prompt: str, params: dict[str, Any], output_path: str | Path,
                  width: int = 1280, height: int = 736, num_frames: int = 121,
@@ -79,6 +81,13 @@ class MotifGenerator:
             raise ValueError(f"Unsupported negative_prompt_mode: {mode!r}")
         if params.get("post_sr", "none") != "none":
             raise ValueError("post_sr is restricted to 'none'; SR adapter is not implemented")
+
+        # Current Diffusers MotifVideoPipeline takes guidance through its guider,
+        # not a guidance_scale keyword on __call__. APG is rebuilt per candidate.
+        pipe.guider = self._apg_type(
+            guidance_scale=float(params["guidance_scale"]),
+            adaptive_projected_guidance_norm_dim=(-1, -2, -4),
+        )
         generator = torch.Generator(device="cuda").manual_seed(int(params["seed"]))
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
@@ -89,8 +98,7 @@ class MotifGenerator:
                     prompt=prompt, negative_prompt=negative_prompt,
                     width=width, height=height, num_frames=num_frames,
                     num_inference_steps=int(params["num_inference_steps"]),
-                    guidance_scale=float(params["guidance_scale"]),
-                    generator=generator, frame_rate=fps,
+                    generator=generator,
                 )
             torch.cuda.synchronize()
             self._export_to_video(result.frames[0], str(out), fps=fps)
