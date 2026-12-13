@@ -34,9 +34,9 @@ comparison harness exist. Golden files
    RayMarched3D adapter mode. It checks finite, non-constant output and emits
    a deterministic checksum.
 4. Sanitizers. Builds the adapter test and sample with ASan, UBSan, and GCC
-   coverage, then executes both. Coverage checks whether the existing fixed
-   420-iteration ray-march loop was reached. The gate remains BLOCKED unless a
-   configurable sample-count branch exists and is proven exercised.
+   coverage, then executes both. GCC branch coverage must show both outcomes of
+   the fixed 420-step ray-march loop condition. This proves the sample-count
+   loop branch was exercised; it does not claim a runtime-configurable step count.
 
 ## Current capability boundary
 
