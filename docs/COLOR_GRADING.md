@@ -5,7 +5,7 @@ License: MIT (see repository LICENSE)
 
 ## Pipeline placement
 
-The example renderer stores RGBA32F samples in a linear-light sRGB-primary framebuffer. The `--look` grade is applied to RGB in that stored working space, followed optionally by the `.cube` LUT, before the existing writer receives the frame. Alpha is preserved.
+The example renderer stores RGBA32F samples in a linear-light sRGB-primary framebuffer. The `--look` grade uses Rec.709/sRGB luma coefficients and is applied to RGB in that stored working space, followed optionally by the `.cube` LUT, before the existing writer receives the frame. Alpha is preserved. The generic grading helper does not perform a primaries conversion; use it with linear sRGB/Rec.709 primaries unless you deliberately adapt the luma model.
 
 No primaries conversion, transfer-function conversion, gamut mapping, or display transform is inferred by the LUT loader. A LUT must be authored for the actual framebuffer input domain and expected output domain. In particular, do not apply a display-referred Rec.709 LUT to scene-linear data unless that LUT was explicitly designed for that input.
 
