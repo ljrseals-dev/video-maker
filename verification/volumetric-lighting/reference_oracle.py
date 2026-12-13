@@ -38,12 +38,21 @@ def trunk_sdf(p, tx, tz):
     return math.hypot(max(a,0.0),max(b,0.0))+min(max(a,b),0.0)
 def sphere_sdf(p,c,r):
     return length(sub(p,c))-r
+TREE_CENTERS = tuple(
+    (x, -2.0-z*2.2-offset)
+    for z in range(6)
+    for x, offset in ((-1.2,0.0),(1.2,0.0),(-2.0,.8),(2.0,.8))
+)
+
 def forest_sdf(p, blocker=False, near=False):
-    d=1.0e3
-    for z in range(6):
-        zz=-2.0-z*2.2
-        d=min(d,trunk_sdf(p,-1.2,zz),trunk_sdf(p,1.2,zz),
-              trunk_sdf(p,-2.0,zz-.8),trunk_sdf(p,2.0,zz-.8))
+    # Every trunk has identical vertical extent and radius, so the minimum
+    # capped-cylinder SDF is obtained from the nearest XZ center. This is
+    # algebraically equivalent to taking min() over all 24 trunk SDFs.
+    radial_sq = min((p[0]-x)*(p[0]-x)+(p[2]-z)*(p[2]-z)
+                    for x,z in TREE_CENTERS)
+    a=math.sqrt(radial_sq)-.18
+    b=abs(p[1]-1.5)-1.5
+    d=math.hypot(max(a,0.0),max(b,0.0))+min(max(a,b),0.0)
     if blocker: d=min(d,sphere_sdf(p,(0.0,1.5,-3.5),.72))
     if near: d=min(d,p[2]+.08)
     return d
