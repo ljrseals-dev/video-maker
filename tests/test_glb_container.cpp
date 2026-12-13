@@ -70,7 +70,21 @@ int main() {
 
     auto truncated = make_glb(false);
     truncated.pop_back();
-    CHECK(inspect_glb(truncated).error == GlbError::DeclaredLengthMismatch);
+    const std::uint32_t truncated_size = static_cast<std::uint32_t>(truncated.size());
+    truncated[8] = static_cast<std::uint8_t>(truncated_size);
+    truncated[9] = static_cast<std::uint8_t>(truncated_size >> 8u);
+    truncated[10] = static_cast<std::uint8_t>(truncated_size >> 16u);
+    truncated[11] = static_cast<std::uint8_t>(truncated_size >> 24u);
+    CHECK(inspect_glb(truncated).error == GlbError::TruncatedChunkPayload);
+
+    auto trailing_header = make_glb(false);
+    trailing_header.insert(trailing_header.end(), {1,2,3,4});
+    const std::uint32_t trailing_size = static_cast<std::uint32_t>(trailing_header.size());
+    trailing_header[8] = static_cast<std::uint8_t>(trailing_size);
+    trailing_header[9] = static_cast<std::uint8_t>(trailing_size >> 8u);
+    trailing_header[10] = static_cast<std::uint8_t>(trailing_size >> 16u);
+    trailing_header[11] = static_cast<std::uint8_t>(trailing_size >> 24u);
+    CHECK(inspect_glb(trailing_header).error == GlbError::TruncatedChunkHeader);
 
     if (failures) return 1;
     std::cout << "GLB container inspection contract passed\n";
