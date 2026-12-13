@@ -51,6 +51,22 @@ same declared comparison domain. See
 [UNIFIED_RENDER_CONTRACT.md](docs/UNIFIED_RENDER_CONTRACT.md) for lifetime,
 threading, metric, and validation boundaries.
 
+## Optional engine-cinema backend
+
+A header-only C++20 consumer adapter connects the external
+[engine-cinema](https://github.com/ljrseals-dev/engine-cinema) nine-stage CPU
+pipeline to the unified RGBA32F framebuffer. It calls the actual
+`engine::cinema::render` API, preserves its linear float RGB samples without
+inventing primaries or a gamut transform, and advertises serial execution.
+Its exact-pixel test compares every adapter RGB float against the native
+backend result and checks alpha, partial-frame rejection, and failure
+non-publication. Enable it with
+`UE_ENABLE_ENGINE_CINEMA_ADAPTER=ON` and
+`UE_ENGINE_CINEMA_SOURCE_DIR=/path/to/engine-cinema`. Because the dependency
+repository is private, its CI matrix requires repository variable
+`ENGINE_CINEMA_READ_ENABLED=true` and secret `ENGINE_CINEMA_READ_TOKEN`.
+See [ENGINE_CINEMA_ADAPTER.md](docs/ENGINE_CINEMA_ADAPTER.md).
+
 ## Optional external backend adapters
 
 The first external backend bridge is the optional C++20
