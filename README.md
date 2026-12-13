@@ -184,3 +184,12 @@ auto result = eng::evaluate_encoding_grid(grid, measure, constraints);
 ```
 
 This adapter currently strips audio, uses configured duration for bitrate, requires FFmpeg and a writable temporary directory, and supports POSIX process launching only. Frame order and count are checked, but exact timestamp-level VFR alignment is not yet implemented. VMAF is not included. The adapter has not been benchmarked on real footage; no performance or quality gain is claimed.
+
+
+## Text-to-video parameter search
+
+A separate budget-gated Python workflow for Motif-Video 2B inference-parameter
+search, Brute Genius-compatible Cartesian enumeration, and external DOVER
+no-reference quality scoring is documented in [T2V_SEARCH.md](T2V_SEARCH.md).
+It does not retrain model weights or change the C++ renderer. GPU/model/VQA
+integration has not yet been run; see the validation boundaries in that guide.
