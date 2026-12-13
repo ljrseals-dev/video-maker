@@ -46,7 +46,7 @@ public:
 
         const engine::cinema::Frame& frame = result.final_frame();
         if (frame.width() != target.width || frame.height() != target.height ||
-            frame.size() != static_cast<std::size_t>(target.width) * target.height) {
+            frame.size() != checked_multiply(static_cast<std::size_t>(target.width), target.height, "engine-cinema frame size overflow")) {
             return false;
         }
 
