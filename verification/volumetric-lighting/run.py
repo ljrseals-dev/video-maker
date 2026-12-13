@@ -143,20 +143,32 @@ def main() -> int:
 
         backend_source = (backend / "src/renderer3d.cpp").read_text(
             encoding="utf-8", errors="replace")
+        volumetric_source_path = backend / "src/volumetric.cpp"
+        volumetric_header_path = backend / "include/parallaxforge/volumetric.hpp"
+        volumetric_source = (
+            volumetric_source_path.read_text(encoding="utf-8", errors="replace")
+            if volumetric_source_path.is_file() else "")
+        volumetric_header = (
+            volumetric_header_path.read_text(encoding="utf-8", errors="replace")
+            if volumetric_header_path.is_file() else "")
         normalized = re.sub(r"\s+", "", backend_source)
         has_raymarch_loop = "for(inti=0;i<420&&t<340;++i)" in normalized
         has_sample_count = bool(re.search(
             r"\b(sample_count|max_samples|raymarch_steps)\b", backend_source))
         volumetric_tokens = (
-            "volumetric_light", "light_scattering", "lightmarch",
-            "screen_space_fallback", "god_ray"
+            "integrate_volumetric", "integrate_screen_space_fallback",
+            "light_scattering", "lightmarch", "god_ray"
         )
-        has_volumetric_path = any(
-            token in backend_source.lower() for token in volumetric_tokens)
+        volumetric_implementation = (
+            volumetric_source + "\n" + volumetric_header).lower()
+        has_volumetric_path = (
+            volumetric_source_path.is_file() and volumetric_header_path.is_file()
+            and all(token in volumetric_implementation for token in volumetric_tokens[:2])
+        )
         detail("consumer", f"backend SHA pinned: {backend_head}")
         detail("consumer", f"fixed raymarch loop found: {has_raymarch_loop}")
         detail("consumer", f"configurable sample-count symbol found: {has_sample_count}")
-        detail("consumer", f"dedicated volumetric-lighting path found: {has_volumetric_path}")
+        detail("consumer", f"dedicated volumetric-lighting API and screen-space fallback found: {has_volumetric_path}")
 
         build_root = output / "consumer"
         configure = [
@@ -227,7 +239,7 @@ def main() -> int:
                 detail("pixel_equivalence",
                        "missing goldens: " + ", ".join(missing_scenarios))
                 detail("pixel_equivalence",
-                       "dedicated volumetric lighting and screen-space fallback were not found")
+                       f"dedicated volumetric lighting and screen-space fallback found: {has_volumetric_path}")
                 detail("pixel_equivalence",
                        f"golden render/compare harness present: {golden_harness_present}")
             else:
