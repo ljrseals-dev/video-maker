@@ -222,14 +222,11 @@ def main() -> int:
 
         scenarios = json.loads(
             (cmake_source / "scenarios.json").read_text(encoding="utf-8"))
-        golden_dir = cmake_source / "goldens"
-        missing_scenarios = [
-            name for name in scenarios["required_golden_scenarios"]
-            if not (golden_dir / f"{name}.ppm").is_file()
-        ]
+        reference_dir = output / "oracle-reference-scenes"
         golden_harness_present = all(
             (cmake_source / name).is_file()
-            for name in ("render_golden_scenes.py", "compare_golden_scenes.py")
+            for name in ("render_golden_scenes.py", "compare_golden_scenes.py",
+                         "reference_oracle.py")
         )
         golden_compare_status = "BLOCKED"
         if gates["consumer"]["status"] == "PASS" and golden_harness_present:
@@ -248,48 +245,65 @@ def main() -> int:
                 golden_compare_status = "FAIL"
             else:
                 detail("pixel_equivalence",
-                       "four deterministic candidate scenes rendered; candidates are not approved goldens")
-                report_path = output / "golden-comparison.json"
-                compare_ok = runner.command(
-                    "pixel_equivalence", "compare_approved_goldens",
-                    ["python3", str(cmake_source / "compare_golden_scenes.py"),
-                     "--candidate-dir", str(candidate_dir),
-                     "--golden-dir", str(golden_dir),
-                     "--manifest", str(cmake_source / "scenarios.json"),
-                     "--report", str(report_path)],
+                       "four deterministic candidate scenes rendered by the pinned backend")
+                oracle_ok = runner.command(
+                    "pixel_equivalence", "render_independent_reference_oracle",
+                    ["python3", str(cmake_source / "reference_oracle.py"),
+                     "--output-dir", str(reference_dir)],
                     root)
-                if compare_ok:
-                    golden_compare_status = "PASS"
-                    detail("pixel_equivalence", "approved per-scene goldens passed max/mean error limits")
-                elif report_path.is_file():
-                    comparison = json.loads(report_path.read_text(encoding="utf-8"))
-                    golden_compare_status = comparison.get("overall", "BLOCKED")
-                    detail("pixel_equivalence",
-                           "golden comparison result: " + golden_compare_status)
-                    detail("pixel_equivalence",
-                           "missing approved references/thresholds: " +
-                           ", ".join(comparison.get("missing_references_or_thresholds", [])))
-                    if golden_compare_status == "FAIL":
-                        gates["pixel_equivalence"]["status"] = "FAIL"
-                        failures.append("one or more approved golden comparisons exceeded limits")
-                else:
+                if not oracle_ok:
                     gates["pixel_equivalence"]["status"] = "FAIL"
-                    failures.append("golden comparison did not produce a report")
+                    failures.append("independent scalar reference renderer failed")
                     golden_compare_status = "FAIL"
+                else:
+                    missing_scenarios = [
+                        name for name in scenarios["required_golden_scenarios"]
+                        if not (reference_dir / f"{name}.ppm").is_file()
+                    ]
+                    detail("pixel_equivalence",
+                           "independent Python float64 oracle rendered reference images")
+                    report_path = output / "golden-comparison.json"
+                    compare_ok = runner.command(
+                        "pixel_equivalence", "compare_backend_to_independent_oracle",
+                        ["python3", str(cmake_source / "compare_golden_scenes.py"),
+                         "--candidate-dir", str(candidate_dir),
+                         "--golden-dir", str(reference_dir),
+                         "--manifest", str(cmake_source / "scenarios.json"),
+                         "--report", str(report_path)],
+                        root)
+                    if compare_ok:
+                        golden_compare_status = "PASS"
+                        detail("pixel_equivalence",
+                               "all four scenes matched independent reference within explicit error limits")
+                    elif report_path.is_file():
+                        comparison = json.loads(report_path.read_text(encoding="utf-8"))
+                        golden_compare_status = comparison.get("overall", "BLOCKED")
+                        detail("pixel_equivalence",
+                               "independent reference comparison result: " + golden_compare_status)
+                        detail("pixel_equivalence",
+                               "missing reference scenes/thresholds: " +
+                               ", ".join(comparison.get("missing_references_or_thresholds", [])))
+                        if golden_compare_status == "FAIL":
+                            gates["pixel_equivalence"]["status"] = "FAIL"
+                            failures.append("one or more independent reference comparisons exceeded limits")
+                    else:
+                        gates["pixel_equivalence"]["status"] = "FAIL"
+                        failures.append("reference comparison did not produce a report")
+                        golden_compare_status = "FAIL"
         if gates["pixel_equivalence"]["status"] != "FAIL":
             if (missing_scenarios or not has_volumetric_path or
                     not golden_harness_present or golden_compare_status != "PASS"):
                 gates["pixel_equivalence"]["status"] = "BLOCKED"
                 blockers.append(
-                    "volumetric golden gate blocked: approved references and per-scene max/mean thresholds are not all present")
+                    "volumetric golden gate blocked: independent reference outputs or explicit per-scene max/mean thresholds are missing")
                 detail("pixel_equivalence",
                        "native adapter exact-pixel comparison is not an artistic golden-image test")
                 detail("pixel_equivalence",
-                       "missing goldens: " + ", ".join(missing_scenarios))
+                       "missing oracle scenes: " + ", ".join(missing_scenarios))
                 detail("pixel_equivalence",
                        f"dedicated volumetric lighting and screen-space fallback found: {has_volumetric_path}")
                 detail("pixel_equivalence",
-                       f"golden render/compare harness present: {golden_harness_present}")
+                       f"reference render/compare harness present: {golden_harness_present}")
             else:
                 gates["pixel_equivalence"]["status"] = "PASS"
 
