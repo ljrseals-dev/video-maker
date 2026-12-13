@@ -126,6 +126,21 @@ def main() -> int:
             raise RuntimeError(
                 f"backend pin mismatch: expected {args.backend_commit}, got {backend_head}")
 
+        # Build against the exact historical PR #17 tree, not a later main
+        # checkout. The harness itself remains in the current verification branch.
+        target_checkout = output / "target-video-maker"
+        if target_checkout.exists():
+            shutil.rmtree(target_checkout)
+            Runner.git(root, "worktree", "prune")
+        if not runner.command(
+                "consumer", "checkout_exact_pr17",
+                ["git", "worktree", "add", "--detach",
+                 str(target_checkout), args.target_commit], root):
+            raise RuntimeError("could not create detached worktree at PR #17 SHA")
+        if Runner.git(target_checkout, "rev-parse", "HEAD") != args.target_commit:
+            raise RuntimeError("detached consumer checkout does not match PR #17 SHA")
+        detail("consumer", f"consumer source checked out at exact PR #17 SHA: {args.target_commit}")
+
         backend_source = (backend / "src/renderer3d.cpp").read_text(
             encoding="utf-8", errors="replace")
         normalized = re.sub(r"\s+", "", backend_source)
@@ -146,7 +161,7 @@ def main() -> int:
         build_root = output / "consumer"
         configure = [
             "cmake", "-S", str(cmake_source), "-B", str(build_root),
-            f"-DVIDEO_MAKER_SOURCE_DIR={root}",
+            f"-DVIDEO_MAKER_SOURCE_DIR={target_checkout}",
             f"-DPARALLAXFORGE_V2_SOURCE_DIR={backend}",
             "-DCMAKE_BUILD_TYPE=Debug",
         ]
@@ -198,17 +213,23 @@ def main() -> int:
             name for name in scenarios["required_golden_scenarios"]
             if not (golden_dir / f"{name}.json").is_file()
         ]
+        golden_harness_present = all(
+            (cmake_source / name).is_file()
+            for name in ("render_golden_scenes.py", "compare_golden_scenes.py")
+        )
         if gates["pixel_equivalence"]["status"] != "FAIL":
-            if missing_scenarios or not has_volumetric_path:
+            if missing_scenarios or not has_volumetric_path or not golden_harness_present:
                 gates["pixel_equivalence"]["status"] = "BLOCKED"
                 blockers.append(
-                    "volumetric golden gate blocked: backend capability and/or golden references missing")
+                    "volumetric golden gate blocked: backend capability, golden references, and/or comparator harness missing")
                 detail("pixel_equivalence",
                        "native adapter exact-pixel comparison is not an artistic golden-image test")
                 detail("pixel_equivalence",
                        "missing goldens: " + ", ".join(missing_scenarios))
                 detail("pixel_equivalence",
                        "dedicated volumetric lighting and screen-space fallback were not found")
+                detail("pixel_equivalence",
+                       f"golden render/compare harness present: {golden_harness_present}")
             else:
                 gates["pixel_equivalence"]["status"] = "PASS"
 
@@ -310,6 +331,7 @@ def main() -> int:
             "pull_request": 17,
             "sha": args.target_commit,
             "tested_head": tested_head,
+            "tested_target_checkout": args.target_commit,
         },
         "backend": {
             "repository": "ljrseals-dev/ParallaxForge-V2",
