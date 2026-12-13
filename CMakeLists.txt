@@ -47,6 +47,13 @@ if(UE_BUILD_TESTS)
   target_link_libraries(test_color_roundtrip ue_video)
   add_test(NAME color_roundtrip COMMAND test_color_roundtrip)
 
+  add_executable(test_color_grade tests/test_color_grade.cpp)
+  target_link_libraries(test_color_grade ue_video)
+  if(NOT MSVC)
+    target_compile_options(test_color_grade PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  add_test(NAME color_grade_contract COMMAND test_color_grade)
+
   add_executable(test_quality tests/test_quality.cpp)
   target_link_libraries(test_quality ue_video)
   if(NOT MSVC)
