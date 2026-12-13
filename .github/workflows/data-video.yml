@@ -9,6 +9,8 @@ on:
       - "examples/video_maker.cpp"
       - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
+      - "tests/test_unrealistic_engine_adapter.cpp"
+      - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -23,6 +25,8 @@ on:
       - "examples/video_maker.cpp"
       - "tests/test_data_video.cpp"
       - "tests/test_unified_render_contract.cpp"
+      - "tests/test_unrealistic_engine_adapter.cpp"
+      - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -46,6 +50,30 @@ jobs:
         run: ctest --test-dir build-data-video --output-on-failure
       - name: Run synthetic demonstration
         run: ./build-data-video/ue_data_video_demo 3
+
+
+  unrealistic-engine-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out video-maker
+        uses: actions/checkout@v4
+      - name: Check out Unrealistic Engine headers
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/Unrealistic-Engine
+          ref: main
+          path: external/Unrealistic-Engine
+      - name: Configure optional adapter
+        run: >
+          cmake -S . -B build-ue-adapter
+          -DCMAKE_BUILD_TYPE=Release
+          -DUE_BUILD_TESTS=ON
+          -DUE_ENABLE_UNREALISTIC_ENGINE_ADAPTER=ON
+          -DUE_UNREALISTIC_ENGINE_INCLUDE_DIR=${{ github.workspace }}/external/Unrealistic-Engine/include
+      - name: Build adapter smoke test
+        run: cmake --build build-ue-adapter --target test_unrealistic_engine_adapter --parallel 2
+      - name: Run adapter smoke test
+        run: ctest --test-dir build-ue-adapter -R unrealistic_engine_adapter --output-on-failure
 
   unified-render-contract:
     runs-on: ubuntu-latest
