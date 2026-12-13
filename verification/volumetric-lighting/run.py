@@ -300,6 +300,7 @@ def main() -> int:
                                     line_hit = bool(
                                         match and match.group(1).isdigit()
                                         and int(match.group(1)) > 0)
+                                    candidate_counts: list[int] = []
                                     for branch_line in coverage_lines[index + 1:]:
                                         if re.match(r"\s*(\d+|\#+):", branch_line):
                                             break
@@ -310,14 +311,20 @@ def main() -> int:
                                             r"\bbranch\s+\d+\s+taken\s+(-?\d+)",
                                             branch_line)
                                         if never:
-                                            loop_branch_counts.append(0)
+                                            candidate_counts.append(0)
                                         elif taken:
-                                            loop_branch_counts.append(int(taken.group(1)))
-                                    loop_hit = (
-                                        line_hit and len(loop_branch_counts) >= 2
-                                        and all(count > 0 for count in loop_branch_counts)
-                                    )
-                                    break
+                                            candidate_counts.append(int(taken.group(1)))
+                                    # The screen-space fallback has a similarly
+                                    # shaped loop but is intentionally not called
+                                    # by the world-space sample. Keep scanning
+                                    # until we find the executed world-space loop.
+                                    if (line_hit and len(candidate_counts) >= 2
+                                            and all(count > 0 for count in candidate_counts)):
+                                        loop_hit = True
+                                        loop_branch_counts = candidate_counts
+                                        break
+                                    if not loop_branch_counts:
+                                        loop_branch_counts = candidate_counts
                     detail("sanitizers",
                            f"configurable volumetric view-step branch coverage hit: {loop_hit}")
                     detail("sanitizers",
