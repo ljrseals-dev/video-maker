@@ -27,7 +27,8 @@ tested checkout.
 2. Pixel equivalence. Runs PR #17's native V2 exact-pixel adapter test. This
    proves adapter-copy equivalence only. The separate golden-scene gate remains
    BLOCKED until the backend exposes volumetric lighting and a screen-space
-   fallback and checked-in per-scene golden references exist. Golden files
+   fallback, checked-in per-scene golden references, and an executable golden-render/
+comparison harness exist. Golden files
    are never generated or updated by this harness.
 3. Sample link. Builds and executes a separate C++23 consumer that calls the
    RayMarched3D adapter mode. It checks finite, non-constant output and emits
