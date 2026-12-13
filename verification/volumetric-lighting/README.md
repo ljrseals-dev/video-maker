@@ -12,7 +12,7 @@ and adds a real linked ray-march consumer executable.
 
 - video-maker PR #17 head: b685192dc088d8034618d0840402502a1de8cd1d.
 - video-maker verification baseline: e83ceee74b3747213b01cdb235c0729b026739f5.
-- ParallaxForge-V2 backend: d99623e7a57c6e77803fe30320e20f415d1207ea.
+- ParallaxForge-V2 backend: 055643f71b9baef5aa81af21adf8462e8ffbdb6c.
 
 The workflow pins the backend commit rather than tracking main. The runner
 verifies the pin and verifies that PR #17's head is an ancestor of the
@@ -60,13 +60,13 @@ before Gate 2 can pass.
     git clone https://github.com/ljrseals-dev/video-maker.git
     git clone https://github.com/ljrseals-dev/ParallaxForge-V2.git
     git -C video-maker checkout b685192dc088d8034618d0840402502a1de8cd1d
-    git -C ParallaxForge-V2 checkout d99623e7a57c6e77803fe30320e20f415d1207ea
+    git -C ParallaxForge-V2 checkout 055643f71b9baef5aa81af21adf8462e8ffbdb6c
 
     python3 video-maker/verification/volumetric-lighting/run.py \
       --source-root video-maker \
       --backend-source ParallaxForge-V2 \
       --target-commit b685192dc088d8034618d0840402502a1de8cd1d \
-      --backend-commit d99623e7a57c6e77803fe30320e20f415d1207ea \
+      --backend-commit 055643f71b9baef5aa81af21adf8462e8ffbdb6c \
       --base-ref origin/main
 
 Exit codes: 0 means all gates PASS; 1 means execution/test failure; 2 means
