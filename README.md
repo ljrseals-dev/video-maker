@@ -78,6 +78,22 @@ The default project remains C++17; enable the optional C++23 test with
 [PARALLAXFORGE_ADAPTER.md](docs/PARALLAXFORGE_ADAPTER.md) for the exact-pixel
 test and integration boundaries.
 
+## Optional ParallaxForge-V2 backend
+
+A separate C++23 adapter connects ParallaxForge-V2's seven-plane 2D renderer
+and ray-marched 3D renderer to the unified framebuffer. V2 internally
+parallelizes rows with `std::jthread`, so the adapter advertises
+`InternalParallel` and calls each full-frame renderer once. It preserves
+the backend's final sRGB RGB8 values as normalized float channels with
+opaque alpha and rejects partial-frame targets. The V2 integration has its
+own isolated build because V1 and V2 export the same `pf` namespace,
+include paths, and CMake target name; CMake prevents enabling both at once.
+The default C++17 build remains dependency-free. Enable the optional adapter
+with `UE_ENABLE_PARALLAXFORGE_V2_ADAPTER=ON` and
+`UE_PARALLAXFORGE_V2_SOURCE_DIR=/path/to/ParallaxForge-V2`. See
+[PARALLAXFORGE_V2_ADAPTER.md](docs/PARALLAXFORGE_V2_ADAPTER.md) for build
+instructions and exact-pixel validation boundaries.
+
 ## Mathematical video-quality evaluation
 
 The `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:

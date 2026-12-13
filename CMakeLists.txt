@@ -122,4 +122,41 @@ if(UE_BUILD_TESTS)
     add_test(NAME parallaxforge_adapter
       COMMAND test_parallaxforge_adapter)
   endif()
+
+  # ParallaxForge and V2 share namespace, headers, and target name. They
+  # cannot be linked into one build; keep the optional integrations exclusive.
+  option(UE_ENABLE_PARALLAXFORGE_V2_ADAPTER
+         "Build the optional ParallaxForge-V2 adapter and exact-pixel test" OFF)
+  set(UE_PARALLAXFORGE_V2_SOURCE_DIR "" CACHE PATH
+      "Path to the ParallaxForge-V2 source checkout")
+  if(UE_ENABLE_PARALLAXFORGE_ADAPTER AND
+     UE_ENABLE_PARALLAXFORGE_V2_ADAPTER)
+    message(FATAL_ERROR
+      "ParallaxForge and ParallaxForge-V2 adapters are mutually exclusive: both export namespace pf and target parallaxforge")
+  endif()
+  if(UE_ENABLE_PARALLAXFORGE_V2_ADAPTER)
+    if(CMAKE_VERSION VERSION_LESS 3.20)
+      message(FATAL_ERROR
+        "The ParallaxForge-V2 adapter requires CMake 3.20 or newer")
+    endif()
+    if(NOT UE_PARALLAXFORGE_V2_SOURCE_DIR OR
+       NOT EXISTS "${UE_PARALLAXFORGE_V2_SOURCE_DIR}/CMakeLists.txt" OR
+       NOT EXISTS "${UE_PARALLAXFORGE_V2_SOURCE_DIR}/include/parallaxforge/renderer.hpp")
+      message(FATAL_ERROR
+        "UE_ENABLE_PARALLAXFORGE_V2_ADAPTER requires UE_PARALLAXFORGE_V2_SOURCE_DIR pointing to ParallaxForge-V2")
+    endif()
+    set(PF_BUILD_TESTS OFF)
+    add_subdirectory("${UE_PARALLAXFORGE_V2_SOURCE_DIR}"
+      "${CMAKE_BINARY_DIR}/parallaxforge-v2" EXCLUDE_FROM_ALL)
+    add_executable(test_parallaxforge_v2_adapter
+      tests/test_parallaxforge_v2_adapter.cpp)
+    target_compile_features(test_parallaxforge_v2_adapter PRIVATE cxx_std_23)
+    target_link_libraries(test_parallaxforge_v2_adapter PRIVATE ue_video parallaxforge)
+    if(NOT MSVC)
+      target_compile_options(test_parallaxforge_v2_adapter PRIVATE
+        -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME parallaxforge_v2_adapter
+      COMMAND test_parallaxforge_v2_adapter)
+  endif()
 endif()
