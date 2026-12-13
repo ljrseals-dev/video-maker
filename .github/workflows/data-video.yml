@@ -18,6 +18,9 @@ on:
       - "examples/data_video_demo.cpp"
       - "tests/test_data_video.cpp"
       - "data-video/**"
+      - "include/ue_integration/**"
+      - "tests/test_unified_render_contract.cpp"
+      - "CMakeLists.txt"
       - ".github/workflows/data-video.yml"
 
 permissions:
