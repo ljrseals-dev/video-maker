@@ -6,7 +6,7 @@ on:
       - "verification/volumetric-lighting/**"
       - ".github/workflows/volumetric-lighting-verification.yml"
   push:
-    branches: [main]
+    branches: [main, verify/volumetric-lighting-pr17]
     paths:
       - "verification/volumetric-lighting/**"
       - ".github/workflows/volumetric-lighting-verification.yml"
