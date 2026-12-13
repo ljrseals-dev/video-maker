@@ -92,6 +92,36 @@ if(UE_BUILD_TESTS)
       COMMAND test_unrealistic_engine_adapter)
   endif()
 
+  # Optional C++17 integration with procedural-anim. It exports the same
+  # global eng namespace and include paths as Unrealistic-Engine, so the two
+  # software-engine adapters are mutually exclusive in one build.
+  option(UE_ENABLE_PROCEDURAL_ANIM_ADAPTER
+         "Build the optional procedural-anim adapter and exact-pixel test" OFF)
+  set(UE_PROCEDURAL_ANIM_INCLUDE_DIR "" CACHE PATH
+      "Path to procedural-anim/include")
+  if(UE_ENABLE_UNREALISTIC_ENGINE_ADAPTER AND UE_ENABLE_PROCEDURAL_ANIM_ADAPTER)
+    message(FATAL_ERROR
+      "procedural-anim and Unrealistic-Engine adapters are mutually exclusive: both export namespace eng and include path eng/eng.hpp")
+  endif()
+  if(UE_ENABLE_PROCEDURAL_ANIM_ADAPTER)
+    if(NOT UE_PROCEDURAL_ANIM_INCLUDE_DIR OR
+       NOT EXISTS "${UE_PROCEDURAL_ANIM_INCLUDE_DIR}/eng/eng.hpp")
+      message(FATAL_ERROR
+        "UE_ENABLE_PROCEDURAL_ANIM_ADAPTER requires UE_PROCEDURAL_ANIM_INCLUDE_DIR containing eng/eng.hpp")
+    endif()
+    add_executable(test_procedural_anim_adapter
+      tests/test_procedural_anim_adapter.cpp)
+    target_include_directories(test_procedural_anim_adapter PRIVATE
+      "${UE_PROCEDURAL_ANIM_INCLUDE_DIR}")
+    target_link_libraries(test_procedural_anim_adapter PRIVATE ue_video)
+    if(NOT MSVC)
+      target_compile_options(test_procedural_anim_adapter PRIVATE
+        -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME procedural_anim_adapter
+      COMMAND test_procedural_anim_adapter)
+  endif()
+
   # Optional C++23 integration with the independent ParallaxForge CPU renderer.
   option(UE_ENABLE_PARALLAXFORGE_ADAPTER
          "Build the optional ParallaxForge adapter and exact-pixel test" OFF)
