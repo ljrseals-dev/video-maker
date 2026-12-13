@@ -110,6 +110,9 @@ with `UE_ENABLE_PARALLAXFORGE_V2_ADAPTER=ON` and
 [PARALLAXFORGE_V2_ADAPTER.md](docs/PARALLAXFORGE_V2_ADAPTER.md) for build
 instructions and exact-pixel validation boundaries.
 
+## Scene-linear grading and 3D LUTs
+
+The C++17 color pipeline provides non-destructive scene-linear grading, deterministic timeline interpolation, synthetic creative looks, and a strict standard-library parser for 3D `.cube` LUTs. The CLI supports `--look neutral|warm-fade|cool-dusk`, `--animate-look`, and `--lut <file.cube>`. LUT input/output color spaces are never guessed; the LUT must match the framebuffer's declared working domain. See [COLOR_GRADING.md](docs/COLOR_GRADING.md) for the supported format subset, pipeline placement, and validation contract.
 ## Mathematical video-quality evaluation
 
 The `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
