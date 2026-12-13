@@ -17,6 +17,9 @@ procedural data-video format, or existing encoding evaluator.
    official DOVER single-video CLI as a separate process.
 5. Append candidate results to a resumable JSONL checkpoint and rank successful
    candidates in summary.json.
+6. Optionally send selected prompts/settings through the independent LTX-2
+   two-stage verification runner. LTX-2 outputs and metrics remain separate
+   from Motif search records.
 
 Brute Genius boundary: redesigned-fiesta enumerator.py accepts a plain mapping
 of dimensions to lists. Its fixed numeric objective registry cannot run DOVER
@@ -26,7 +29,7 @@ scoring and ranking remain in this external orchestrator. There is no fake MCP
 plan/launch job, synthetic per-candidate price, or claim that Brute Genius
 receives external scores.
 
-## Search space
+## Motif search space
 
 The initial grid is 48 combinations:
 4 guidance values × 3 step counts × 2 negative-prompt modes × 2 seeds × 1 SR mode.
@@ -89,28 +92,82 @@ Actual run (example; confirm hardware and budget first):
 For local inference with no rental charge, use --usd-per-hour 0. Do not use
 that value for rented hardware.
 
+## LTX-2 high-quality verification alternative
+
+`ltx2_inference.py` is a separate optional verification backend for the
+Lightricks LTX-2 19B audio/video model. It does not replace Motif, alter the
+Motif search space, or submit LTX-2 scores into Motif's ranking.
+
+The adapter follows the upstream Diffusers two-stage path:
+
+1. Generate stage-1 video/audio latents at the selected base resolution.
+2. Upsample video latents spatially by 2.
+3. Apply the official distilled stage-2 LoRA and decode synchronized audio/video.
+4. Optionally run the same local DOVER CLI, storing the score in an LTX-2
+   sidecar JSON. Treat it as a no-reference quality proxy, not ground truth.
+
+Install a current Diffusers source build with LTX-2 pipeline support and the
+upstream-compatible PyTorch/CUDA stack. The upstream LTX-2 model card reports
+Python >=3.12, CUDA >12.7, and PyTorch ~=2.7 for its native codebase; the
+Diffusers API evolves, so verify the installed version before a long run.
+
+Example (default 768×512 stage 1, 1536×1024 stage-2 output):
+
+    python ltx2_inference.py --prompt "A cinematic scene with coherent motion and natural sound." --output ltx2-check.mp4 --device cuda:0
+
+Optional 4K output path (1920×1080 stage 1 → 3840×2160 after x2 latent upsampling):
+
+    python ltx2_inference.py --prompt "A cinematic scene with coherent motion and natural sound." --width 1920 --height 1080 --frames 121 --output ltx2-4k-check.mp4 --device cuda:0
+
+The 4K option is a configured target, not a guarantee that a given GPU can
+complete it. The 19B model, text encoder, VAEs, upsampler and two-stage
+refinement can require substantial VRAM, system RAM, cache storage and runtime.
+Sequential CPU offload and VAE tiling are enabled by the adapter; they trade
+speed for memory and do not eliminate OOM risk. Start at the default smaller
+resolution, measure actual peak VRAM/runtime, and only then attempt 4K.
+
+Example with optional DOVER proxy evaluation:
+
+    python ltx2_inference.py --prompt "A cinematic scene." --output ltx2-check.mp4 --dover-repo ../DOVER --dover-device cuda
+
+Important licensing distinction: this repository's adapter code is MIT, but
+the LTX-2 19B model weights are published under the LTX-2 Community License
+Agreement, not Apache-2.0 or MIT. Review and comply with the model license
+before downloading or using the weights. Motif's model and DOVER retain their
+own upstream licenses. Model license terms do not change the repository's MIT
+license.
+
 ## Outputs
 
+Motif:
 - brute_genius_space.json: exact plain mapping consumed by Brute Genius enumerator.
 - results.jsonl: append-only candidate records. Failures are recorded and abort;
   they are never assigned fabricated zero scores.
 - summary.json: ranked successful candidates.
 - candidate-id.mp4: generated video.
 
-Use --resume to skip candidates with prior status=complete records. Corrupt
-JSONL checkpoints fail closed. Records include prompt, parameters, generation
-time, DOVER time, peak PyTorch allocated VRAM during generation, file size,
-score, and estimated compute cost.
+LTX-2:
+- output MP4 containing video and synchronized generated audio.
+- same-stem JSON sidecar with model/license identity, dimensions, seed,
+  generation time, peak allocated VRAM when CUDA is used, and file size.
+- optional DOVER fused proxy score in that sidecar.
+
+Use --resume to skip Motif candidates with prior status=complete records.
+Corrupt JSONL checkpoints fail closed. Motif records include prompt, parameters,
+generation time, DOVER time, peak PyTorch allocated VRAM during generation,
+file size, score, and estimated compute cost.
 
 ## Failure behavior
 
 - CUDA unavailable: stop before generation.
-- CUDA OOM: clear cache where possible, record failure, abort; no score is fabricated.
+- CUDA OOM: Motif clears cache where possible, records failure, aborts; no score is fabricated.
 - DOVER missing, nonzero exit, unparsable score, NaN/Inf, or score outside
   [0,1]: record failure and abort.
 - Search space above 500 combinations: reject.
 - Budget preflight above ceiling: reject before loading Motif.
 - Unsupported negative-prompt or SR mode: reject.
+- LTX-2 dimensions above the runner's 3840×2160 output ceiling: reject before
+  loading model weights. Hardware OOM remains possible and is reported as failure.
 
 ## Quality-score interpretation
 
@@ -120,13 +177,15 @@ datasets, not objective ground truth and not a direct measure of prompt
 faithfulness. A high score may prefer pleasing but semantically incorrect
 outputs. Use prompt-specific human review. Do not compare scores across
 different evaluator/checkpoint versions without recording their versions and
-checkpoint hashes.
+checkpoint hashes. Do not directly compare Motif and LTX-2 scores as model
+quality rankings without holding evaluator version, resolution, frame rate,
+duration, and evaluation protocol constant.
 
 The official DOVER CLI uses evaluate_one_video.py --fusion and emits a
 normalized fused score in [0,1]. The adapter validates that exact output rather
 than scraping arbitrary numbers from logs.
 
-## Model and hardware notes
+## Motif model and hardware notes
 
 The Motif model card documents Diffusers MotifVideoPipeline, BF16 loading,
 1280×736, 121 frames, 50 steps, and model CPU offload for lower-VRAM devices.
@@ -140,12 +199,14 @@ until run on target hardware.
 ## Tests
 
 CI runs dependency-free Python syntax and search-contract tests. It does not
-download Motif weights, install CUDA, run DOVER, or perform GPU inference.
-GPU/model/VQA integration remains NOT RUN until tested on compatible hardware.
+download Motif or LTX-2 weights, install CUDA, run DOVER, or perform GPU
+inference. GPU/model/VQA integration remains NOT RUN until tested on
+compatible hardware.
 
 ## Licensing
 
 All new project code is MIT licensed and carries SPDX MIT headers. The
 existing repository MIT LICENSE is unchanged. Motif-Video 2B's model card
-identifies that model as Apache-2.0; DOVER and dependencies retain their own
-upstream licenses and notices.
+identifies that model as Apache-2.0. LTX-2 19B weights are under the LTX-2
+Community License Agreement, which is distinct from this repository's MIT
+license. DOVER and dependencies retain their own upstream licenses and notices.
