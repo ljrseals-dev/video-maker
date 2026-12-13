@@ -67,4 +67,28 @@ if(UE_BUILD_TESTS)
     target_compile_options(test_unified_render_contract PRIVATE -Wall -Wextra)
   endif()
   add_test(NAME unified_render_contract COMMAND test_unified_render_contract)
+
+  # Optional integration with the independent header-only Unrealistic Engine.
+  # Supply its include/ directory; the default C++17 build stays dependency-free.
+  option(UE_ENABLE_UNREALISTIC_ENGINE_ADAPTER
+         "Build the optional Unrealistic Engine adapter smoke test" OFF)
+  set(UE_UNREALISTIC_ENGINE_INCLUDE_DIR "" CACHE PATH
+      "Path to Unrealistic-Engine/include")
+  if(UE_ENABLE_UNREALISTIC_ENGINE_ADAPTER)
+    if(NOT UE_UNREALISTIC_ENGINE_INCLUDE_DIR OR
+       NOT EXISTS "${UE_UNREALISTIC_ENGINE_INCLUDE_DIR}/eng/eng.hpp")
+      message(FATAL_ERROR
+        "UE_ENABLE_UNREALISTIC_ENGINE_ADAPTER requires UE_UNREALISTIC_ENGINE_INCLUDE_DIR containing eng/eng.hpp")
+    endif()
+    add_executable(test_unrealistic_engine_adapter
+      tests/test_unrealistic_engine_adapter.cpp)
+    target_include_directories(test_unrealistic_engine_adapter PRIVATE
+      "${UE_UNREALISTIC_ENGINE_INCLUDE_DIR}")
+    target_link_libraries(test_unrealistic_engine_adapter PRIVATE ue_video)
+    if(NOT MSVC)
+      target_compile_options(test_unrealistic_engine_adapter PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME unrealistic_engine_adapter
+      COMMAND test_unrealistic_engine_adapter)
+  endif()
 endif()
