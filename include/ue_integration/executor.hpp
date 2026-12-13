@@ -34,7 +34,7 @@ inline ExecutionResult execute_render(RendererInterface& renderer, const SceneDa
     if (ty > static_cast<std::size_t>(-1)/tx) return {false,"Tile count overflow",0};
     const std::size_t total=tx*ty;
     const unsigned hw=std::thread::hardware_concurrency();
-    const std::size_t requested=cfg.worker_count ? cfg.worker_count : (hw ? hw : 2u);
+    const std::size_t requested=cfg.worker_count ? cfg.worker_count : std::min<std::size_t>(hw ? hw : 2u, 32u);
     const std::size_t workers=std::max<std::size_t>(1,std::min(requested,total));
     std::atomic<std::size_t> next{0}, completed{0};
     std::atomic<bool> cancelled{false};
