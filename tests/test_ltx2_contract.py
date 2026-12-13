@@ -17,6 +17,10 @@ class LTX2ContractTests(unittest.TestCase):
         args.width = 2048
         with self.assertRaises(ValueError):
             validate_args(args)
+        args.width = 768
+        args.frames = 120
+        with self.assertRaises(ValueError):
+            validate_args(args)
 
     def test_invalid_dimensions_rejected(self):
         args = build_parser().parse_args(["--prompt", "test", "--width", "777"])
