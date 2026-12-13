@@ -52,7 +52,8 @@ def validate_args(args: argparse.Namespace) -> None:
         raise ValueError("Prompt must not be empty")
     if args.width < 64 or args.height < 64 or args.width % 32 or args.height % 32:
         raise ValueError("Stage-1 width and height must be >=64 and divisible by 32")
-    if args.frames < 9 or (args.frames - 1) % 8 != 0 or not math.isfinite(args.fps) or args.fps <= 0 or args.steps < 1:
+    if (args.frames < 9 or (args.frames - 1) % 8 != 0
+            or not math.isfinite(args.fps) or args.fps <= 0 or args.steps < 1):
         raise ValueError("Frames must be 8k+1; fps and inference steps must be positive")
     if not math.isfinite(args.guidance_scale) or args.guidance_scale < 0:
         raise ValueError("guidance scale must be finite and non-negative")
@@ -65,9 +66,9 @@ def generate(args: argparse.Namespace) -> dict[str, Any]:
         import torch
         from diffusers import FlowMatchEulerDiscreteScheduler
         from diffusers.pipelines.ltx2 import LTX2Pipeline, LTX2LatentUpsamplePipeline
-        from diffusers.pipelines.ltx2.latent_upsampler import LTX2LatentUpsamplerModel
+        from diffusers.models.latent_upscaler import LTX2LatentUpsamplerModel
         from diffusers.pipelines.ltx2.utils import STAGE_2_DISTILLED_SIGMA_VALUES
-        from diffusers.pipelines.ltx2.export_utils import encode_video
+        from diffusers.utils import encode_video
     except ImportError as exc:
         raise RuntimeError(
             "LTX-2 requires a recent Diffusers main/source install; see T2V_SEARCH.md"
@@ -88,7 +89,7 @@ def generate(args: argparse.Namespace) -> dict[str, Any]:
 
     # Official LTX-2 two-stage path: stage 1 at target base resolution,
     # latent x2 spatial upsample, then distilled-LoRA refinement.
-    pipe = LTX2Pipeline.from_pretrained(MODEL_ID, torch_dtype=dtype)
+    pipe = LTX2Pipeline.from_pretrained(MODEL_ID, dtype=dtype)
     pipe.enable_sequential_cpu_offload(device=device)
     video_latent, audio_latent = pipe(
         prompt=args.prompt,
@@ -106,7 +107,7 @@ def generate(args: argparse.Namespace) -> dict[str, Any]:
     )
 
     latent_upsampler = LTX2LatentUpsamplerModel.from_pretrained(
-        MODEL_ID, subfolder="latent_upsampler", torch_dtype=dtype
+        MODEL_ID, subfolder="latent_upsampler", dtype=dtype
     )
     upsample_pipe = LTX2LatentUpsamplePipeline(
         vae=pipe.vae, latent_upsampler=latent_upsampler
