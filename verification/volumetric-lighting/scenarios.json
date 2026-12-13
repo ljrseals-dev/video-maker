@@ -8,7 +8,7 @@
   },
   "backend": {
     "repository": "ljrseals-dev/ParallaxForge-V2",
-    "pinned_sha": "67b629103115ce256903b185d58dfa6dd02f0c73",
+    "pinned_sha": "b53e34f10c990d88c35a09d0e16ffe6c0492b7f0",
     "pull_request": 1
   },
   "required_golden_scenarios": [
