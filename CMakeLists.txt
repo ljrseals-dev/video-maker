@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.14)
+project(UnrealisticVideoMaker VERSION 0.1.0 LANGUAGES CXX)
+
+add_library(ue_video INTERFACE)
+target_include_directories(ue_video INTERFACE include)
+target_compile_features(ue_video INTERFACE cxx_std_17)
+
+# Optional backends
+option(HAVE_OPENEXR "Enable OpenEXR writer" OFF)
+option(HAVE_JXL     "Enable JPEG XL writer" OFF)
+option(HAVE_STB_IMAGE_WRITE "Use stb_image_write for PNG" OFF)
+
+if(HAVE_OPENEXR)
+  find_package(OpenEXR REQUIRED)
+  target_compile_definitions(ue_video INTERFACE HAVE_OPENEXR)
+  target_link_libraries(ue_video INTERFACE OpenEXR::OpenEXR)
+endif()
+
+if(HAVE_JXL)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(JXL libjxl)
+    if(JXL_FOUND)
+      target_compile_definitions(ue_video INTERFACE HAVE_JXL)
+      target_include_directories(ue_video INTERFACE ${JXL_INCLUDE_DIRS})
+      target_link_libraries(ue_video INTERFACE ${JXL_LIBRARIES})
+    endif()
+  endif()
+endif()
+
+if(HAVE_STB_IMAGE_WRITE)
+  target_compile_definitions(ue_video INTERFACE HAVE_STB_IMAGE_WRITE)
+endif()
+
+option(UE_BUILD_TESTS "Build tests and examples" ON)
+if(UE_BUILD_TESTS)
+  enable_testing()
+
+  add_executable(ue_video_maker examples/video_maker.cpp)
+  target_link_libraries(ue_video_maker ue_video)
+  if(NOT MSVC)
+    target_compile_options(ue_video_maker PRIVATE -Wall -Wextra)
+  endif()
+
+  add_executable(test_color_roundtrip tests/test_color_roundtrip.cpp)
+  target_link_libraries(test_color_roundtrip ue_video)
+  add_test(NAME color_roundtrip COMMAND test_color_roundtrip)
+endif()
