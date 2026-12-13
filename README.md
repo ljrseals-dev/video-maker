@@ -193,3 +193,6 @@ search, Brute Genius-compatible Cartesian enumeration, and external DOVER
 no-reference quality scoring is documented in [T2V_SEARCH.md](T2V_SEARCH.md).
 It does not retrain model weights or change the C++ renderer. GPU/model/VQA
 integration has not yet been run; see the validation boundaries in that guide.
+An optional, separate LTX-2 19B two-stage audio/video verification runner is
+also documented there; its model weights use the LTX-2 Community License,
+not this repository's MIT license.
