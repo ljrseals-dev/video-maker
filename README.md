@@ -165,3 +165,22 @@ MIT (same as Unrealistic Engine / procedural-anim).
 - Base engine & ACES matrices: [ljrseals-dev/Unrealistic-Engine](https://github.com/ljrseals-dev/Unrealistic-Engine)
 - AMPAS aces-dev transforms
 - Narkowicz filmic approximation
+
+
+## FFmpeg measured optimization adapter
+
+`include/eng/ffmpeg_evaluator.hpp` provides `FfmpegRateDistortionMeasurer` for use as the callback to `evaluate_encoding_grid`. It invokes FFmpeg with an argv vector (no shell interpolation), encodes each candidate, decodes the source and result to RGB24 at matching dimensions, rejects empty, truncated, or frame-count-mismatched streams, and computes per-frame MSE, PSNR, and the documented block-window SSIM.
+
+Example:
+
+```cpp
+#include "eng/ffmpeg_evaluator.hpp"
+
+eng::FfmpegEvaluationOptions options;
+options.input_path = "source.mp4";
+options.duration_seconds = 12.0;
+eng::FfmpegRateDistortionMeasurer measure(options);
+auto result = eng::evaluate_encoding_grid(grid, measure, constraints);
+```
+
+This adapter currently strips audio, uses configured duration for bitrate, requires FFmpeg and a writable temporary directory, and supports POSIX process launching only. Frame order and count are checked, but exact timestamp-level VFR alignment is not yet implemented. VMAF is not included. The adapter has not been benchmarked on real footage; no performance or quality gain is claimed.
