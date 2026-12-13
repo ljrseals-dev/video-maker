@@ -7,7 +7,7 @@ target_compile_features(ue_video INTERFACE cxx_std_17)
 
 # Optional backends
 option(HAVE_OPENEXR "Enable OpenEXR writer" OFF)
-option(HAVE_JXL     "Enable JPEG XL writer" OFF)
+option(HAVE_JXL "Enable JPEG XL writer" OFF)
 option(HAVE_STB_IMAGE_WRITE "Use stb_image_write for PNG" OFF)
 
 if(HAVE_OPENEXR)
@@ -35,6 +35,7 @@ endif()
 option(UE_BUILD_TESTS "Build tests and examples" ON)
 if(UE_BUILD_TESTS)
   enable_testing()
+  find_package(Threads REQUIRED)
 
   add_executable(ue_video_maker examples/video_maker.cpp)
   target_link_libraries(ue_video_maker ue_video)
@@ -52,11 +53,18 @@ if(UE_BUILD_TESTS)
     target_compile_options(test_quality PRIVATE -Wall -Wextra)
   endif()
   add_test(NAME video_quality COMMAND test_quality)
-  
+
   add_executable(test_ffmpeg_evaluator tests/test_ffmpeg_evaluator.cpp)
   target_link_libraries(test_ffmpeg_evaluator ue_video)
   if(NOT MSVC)
     target_compile_options(test_ffmpeg_evaluator PRIVATE -Wall -Wextra)
   endif()
   add_test(NAME ffmpeg_evaluator_contract COMMAND test_ffmpeg_evaluator)
+
+  add_executable(test_unified_render_contract tests/test_unified_render_contract.cpp)
+  target_link_libraries(test_unified_render_contract ue_video Threads::Threads)
+  if(NOT MSVC)
+    target_compile_options(test_unified_render_contract PRIVATE -Wall -Wextra)
+  endif()
+  add_test(NAME unified_render_contract COMMAND test_unified_render_contract)
 endif()
