@@ -8,7 +8,8 @@
   },
   "backend": {
     "repository": "ljrseals-dev/ParallaxForge-V2",
-    "pinned_sha": "861dcb598c269ecf04f2c4a692c5636351abd781"
+    "pinned_sha": "d99623e7a57c6e77803fe30320e20f415d1207ea",
+    "pull_request": 1
   },
   "required_golden_scenarios": [
     "flashlight-through-forest",
