@@ -5,6 +5,7 @@
 #include "im/cube_lut.hpp"
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -47,6 +48,13 @@ int main(){
         CHECK(im::apply_cube_lut(view,lut));
         CHECK(near(row[0],.2f)&&near(row[1],.4f)&&near(row[2],.6f));
         CHECK(near(row[3],.3f)&&near(row[7],.9f));
+        float* bad=view.row(0);
+        bad[0]=.2f; bad[1]=.4f; bad[2]=.6f;
+        bad[4]=std::numeric_limits<float>::quiet_NaN();
+        const float preserved=bad[0];
+        CHECK(!im::apply_cube_lut(view,lut));
+        CHECK(bad[0]==preserved); // whole frame preflight prevents partial writes
+
     }
     {
         const std::string valid=
