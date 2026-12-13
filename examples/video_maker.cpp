@@ -36,6 +36,9 @@ void usage(const char* argv0) {
         "  --crf <n>             CRF quality (default: 18)\n"
         "  --backend png|png16|raw|ffmpeg  (default: png)\n"
         "  --exr-half            Also write half-float EXR (requires HAVE_OPENEXR)\n"
+        "  --look <name>         neutral|warm-fade|cool-dusk (default: neutral)\n"
+        "  --animate-look        Animate warm-fade to cool-dusk over the sequence\n"
+        "  --lut <file.cube>     Apply a validated 3D .cube LUT after the look\n"
         "  --help                This message\n"
         "\nUnknown options cause a hard exit (engine philosophy).\n";
 }
