@@ -1,0 +1,7 @@
+{
+  "guidance_scale": [6.0, 7.0, 8.0, 9.0],
+  "num_inference_steps": [30, 40, 50],
+  "negative_prompt_mode": ["none", "builtin"],
+  "seed": [42, 123],
+  "post_sr": ["none"]
+}
