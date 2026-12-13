@@ -13,6 +13,7 @@
 #include "ue_integration/executor.hpp"
 #include "ue_integration/framebuffer.hpp"
 #include "ue_integration/adapters/procedural_gradient_renderer.hpp"
+#include "ue_integration/adapters/meteor_shower_city_renderer.hpp"
 
 #include <iostream>
 #include <string>
@@ -55,6 +56,7 @@ int main(int argc, char** argv) {
     std::string look_name = "neutral";
     bool animate_look = false;
     std::string lut_path;
+    std::string scene_name = "gradient";
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -77,6 +79,7 @@ int main(int argc, char** argv) {
         else if (a == "--look") look_name = need("--look");
         else if (a == "--animate-look") animate_look = true;
         else if (a == "--lut") lut_path = need("--lut");
+        else if (a == "--scene") scene_name = need("--scene");
         else {
             std::cerr << "Unknown option: " << a << "\n";
             usage(argv[0]);
@@ -90,6 +93,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     Timeline tl(0.0, duration, fps);
+
+    if (scene_name != "gradient" && scene_name != "meteor-city") {
+        std::cerr << "Unknown scene: " << scene_name << "\\n";
+        return 1;
+    }
 
     if (look_name != "neutral" && look_name != "warm-fade" && look_name != "cool-dusk") {
         std::cerr << "Unknown look: " << look_name << "\\n";
@@ -163,9 +171,13 @@ int main(int argc, char** argv) {
 
     for (int64_t f = 0; f < tl.total_frames(); ++f) {
         double t = tl.pts(f);
-        ue::integration::ProceduralGradientRenderer renderer(t);
+        std::unique_ptr<ue::integration::RendererInterface> renderer;
+        if (scene_name == "meteor-city")
+            renderer = std::make_unique<ue::integration::MeteorShowerCityRenderer>(t);
+        else
+            renderer = std::make_unique<ue::integration::ProceduralGradientRenderer>(t);
         const auto render = ue::integration::execute_render(
-            renderer, ue::integration::SceneData{}, frame_buffer, render_config);
+            *renderer, ue::integration::SceneData{}, frame_buffer, render_config);
         if (!render.success) {
             std::cerr << "Render failed at frame " << f << ": "
                       << render.error_message << "\n";
