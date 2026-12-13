@@ -96,6 +96,13 @@ if(UE_BUILD_TESTS)
   endif()
   add_test(NAME unified_render_contract COMMAND test_unified_render_contract)
 
+  add_executable(test_glb_container tests/test_glb_container.cpp)
+  target_link_libraries(test_glb_container ue_video)
+  if(NOT MSVC)
+    target_compile_options(test_glb_container PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  add_test(NAME glb_container_contract COMMAND test_glb_container)
+
   # Optional C++20 consumer integration with the independent engine-cinema workspace.
   option(UE_ENABLE_ENGINE_CINEMA_ADAPTER
          "Build the engine-cinema consumer and exact-pixel adapter test" OFF)
