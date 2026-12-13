@@ -269,6 +269,7 @@ def main() -> int:
                     gcda = list(sanitizer_root.rglob("renderer3d.cpp.gcda"))
                     gcov = shutil.which("gcov")
                     loop_hit = False
+                    loop_branch_counts: list[int] = []
                     gcno = gcda[0].with_suffix(".gcno") if gcda else None
                     if gcda and gcov and gcno and gcno.is_file():
                         gcov_ok = runner.command(
@@ -278,29 +279,48 @@ def main() -> int:
                             output)
                         gcov_file = output / "renderer3d.cpp.gcov"
                         if gcov_ok and gcov_file.is_file():
-                            for line in gcov_file.read_text(
-                                    encoding="utf-8", errors="replace").splitlines():
-                                compact = line.replace(" ", "")
-                                if "for(inti=0;i<420&&t<340;++i)" in compact:
+                            coverage_lines = gcov_file.read_text(
+                                encoding="utf-8", errors="replace").splitlines()
+                            for index, line in enumerate(coverage_lines):
+                                if "for(inti=0;i<420&&t<340;++i)" in line.replace(" ", ""):
                                     match = re.match(r"\s*(\d+|\#+):", line)
-                                    loop_hit = bool(
+                                    line_hit = bool(
                                         match and match.group(1).isdigit()
                                         and int(match.group(1)) > 0)
+                                    for branch_line in coverage_lines[index + 1:]:
+                                        if re.match(r"\s*(\d+|\#+):", branch_line):
+                                            break
+                                        never = re.search(
+                                            r"\bbranch\s+\d+\s+never executed",
+                                            branch_line)
+                                        taken = re.search(
+                                            r"\bbranch\s+\d+\s+taken\s+(\d+)",
+                                            branch_line)
+                                        if never:
+                                            loop_branch_counts.append(0)
+                                        elif taken:
+                                            loop_branch_counts.append(int(taken.group(1)))
+                                    loop_hit = (
+                                        line_hit and len(loop_branch_counts) >= 2
+                                        and all(count > 0 for count in loop_branch_counts)
+                                    )
                                     break
                     detail("sanitizers",
-                           f"fixed 420-iteration raymarch loop coverage hit: {loop_hit}")
+                           f"fixed 420-step sample-count condition branch coverage hit: {loop_hit}")
+                    detail("sanitizers",
+                           f"raymarch loop branch execution counts: {loop_branch_counts}")
                     if not gcda:
                         detail("sanitizers", "renderer3d.cpp.gcda missing")
                     if not gcov:
                         detail("sanitizers", "gcov unavailable")
                     if gcda and (not gcno or not gcno.is_file()):
                         detail("sanitizers", "renderer3d.cpp.gcno notes file missing")
-                    if loop_hit and has_sample_count:
+                    if loop_hit and has_raymarch_loop:
                         gates["sanitizers"]["status"] = "PASS"
                     else:
                         gates["sanitizers"]["status"] = "BLOCKED"
                         blockers.append(
-                            "sanitizer gate lacks proof of a configurable sample-count branch")
+                            "sanitizer gate lacks branch-coverage proof for the fixed raymarch sample-count condition")
                 else:
                     gates["sanitizers"]["status"] = "FAIL"
                     failures.append("ASan+UBSan test/sample failed")
