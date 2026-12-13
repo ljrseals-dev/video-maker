@@ -228,6 +228,7 @@ def main() -> int:
             for name in ("render_golden_scenes.py", "compare_golden_scenes.py",
                          "reference_oracle.py")
         )
+        missing_scenarios = list(scenarios["required_golden_scenarios"])
         golden_compare_status = "BLOCKED"
         if gates["consumer"]["status"] == "PASS" and golden_harness_present:
             candidate_dir = output / "candidate-scenes"
