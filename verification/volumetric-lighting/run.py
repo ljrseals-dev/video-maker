@@ -269,10 +269,11 @@ def main() -> int:
                     gcda = list(sanitizer_root.rglob("renderer3d.cpp.gcda"))
                     gcov = shutil.which("gcov")
                     loop_hit = False
-                    if gcda and gcov:
+                    gcno = gcda[0].with_suffix(".gcno") if gcda else None
+                    if gcda and gcov and gcno and gcno.is_file():
                         gcov_ok = runner.command(
                             "sanitizers", "raymarch_coverage",
-                            [gcov, "-b", "-c", "-o", str(gcda[0].parent),
+                            [gcov, "-b", "-c", "-o", str(gcno),
                              str(backend / "src/renderer3d.cpp")],
                             output)
                         gcov_file = output / "renderer3d.cpp.gcov"
@@ -292,6 +293,8 @@ def main() -> int:
                         detail("sanitizers", "renderer3d.cpp.gcda missing")
                     if not gcov:
                         detail("sanitizers", "gcov unavailable")
+                    if gcda and (not gcno or not gcno.is_file()):
+                        detail("sanitizers", "renderer3d.cpp.gcno notes file missing")
                     if loop_hit and has_sample_count:
                         gates["sanitizers"]["status"] = "PASS"
                     else:
