@@ -14,7 +14,7 @@ import sys
 from datetime import datetime, timezone
 
 TARGET_SHA = "b685192dc088d8034618d0840402502a1de8cd1d"
-BACKEND_SHA = "861dcb598c269ecf04f2c4a692c5636351abd781"
+BACKEND_SHA = "b53e34f10c990d88c35a09d0e16ffe6c0492b7f0"
 FORBIDDEN_PATH_PARTS = ("engine-cinema", "engine_cinema", "/cinema/")
 
 
