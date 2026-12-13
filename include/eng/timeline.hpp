@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – deterministic timeline & scene extensions
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // MIT License.
 
 #include "im/resolution.hpp"
