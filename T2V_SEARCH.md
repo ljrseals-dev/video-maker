@@ -13,7 +13,8 @@ procedural data-video format, or existing encoding evaluator.
    local redesigned-fiesta checkout, use its enumerator.count() and
    enumerator.cartesian(). Otherwise use an equivalent standard-library iterator.
 3. Load one Motif-Video 2B Diffusers pipeline and reuse it for all candidates.
-4. Run the official DOVER single-video CLI as a separate process.
+4. Set Diffusers AdaptiveProjectedGuidance for each candidate, then run the
+   official DOVER single-video CLI as a separate process.
 5. Append candidate results to a resumable JSONL checkpoint and rank successful
    candidates in summary.json.
 
@@ -33,8 +34,10 @@ The initial grid is 48 combinations:
 Super-resolution is disabled (post_sr is ["none"]) until a reproducible SR
 adapter and its extra runtime/cost are implemented. FP8 is not enabled.
 Inference uses BF16 and supports CUDA placement or Diffusers model CPU offload.
-This searches inference parameters, not pretrained model weights; it does not
-fine-tune Motif or train LoRA adapters.
+Guidance is applied through Diffusers AdaptiveProjectedGuidance, not a
+guidance_scale argument to the Motif pipeline call. This searches inference
+parameters, not pretrained model weights; it does not fine-tune Motif or train
+LoRA adapters.
 
 ## Requirements
 
@@ -127,10 +130,12 @@ than scraping arbitrary numbers from logs.
 
 The Motif model card documents Diffusers MotifVideoPipeline, BF16 loading,
 1280×736, 121 frames, 50 steps, and model CPU offload for lower-VRAM devices.
-Actual VRAM and speed depend on software versions, resolution, frame count,
-attention backend, and GPU. This implementation does not enable FP8, GGUF,
-SageAttention, APG-specific configuration, I2V, or Real-ESRGAN. No benchmark
-or speedup claim is made until run on target hardware.
+The current Diffusers API accepts num_inference_steps but receives guidance
+through a BaseGuidance object; this adapter sets AdaptiveProjectedGuidance
+for each candidate. Actual VRAM and speed depend on software versions,
+resolution, frame count, attention backend, and GPU. FP8, GGUF, SageAttention,
+I2V, and Real-ESRGAN are not enabled. No benchmark or speedup claim is made
+until run on target hardware.
 
 ## Tests
 
