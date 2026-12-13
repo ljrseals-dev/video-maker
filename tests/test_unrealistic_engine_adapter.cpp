@@ -27,7 +27,7 @@ int main() {
         return 1;
     }
 
-    const float* pixel = target.row(0);
+    const float* pixel = target.row(4) + 4u * 4u;
     const float expected[4] = {
         24.0f / 255.0f, 28.0f / 255.0f, 34.0f / 255.0f, 1.0f
     };
