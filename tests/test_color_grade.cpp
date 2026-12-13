@@ -18,9 +18,9 @@ static bool near(float a, float b, float eps = 1e-5f) {
 
 int main() {
     {
-        float rgba[] = {0.18f, 0.5f, 1.25f, 0.37f};
+        float rgba[] = {-0.025f, 0.5f, 1.25f, 0.37f};
         CHECK(im::apply_grade(rgba, 1, im::GradeParams{}));
-        CHECK(near(rgba[0], 0.18f) && near(rgba[1], 0.5f));
+        CHECK(near(rgba[0], -0.025f) && near(rgba[1], 0.5f));
         CHECK(near(rgba[2], 1.25f)); // identity preserves HDR values
         CHECK(near(rgba[3], 0.37f)); // alpha is untouched
     }
