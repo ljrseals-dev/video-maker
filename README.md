@@ -63,6 +63,26 @@ modify the engine. The default build has no external dependency; see
 [UNREALISTIC_ENGINE_ADAPTER.md](docs/UNREALISTIC_ENGINE_ADAPTER.md) for the
 opt-in build and smoke-test command.
 
+## Optional procedural-anim backend
+
+An opt-in C++17 adapter connects the independent
+[procedural-anim](https://github.com/ljrseals-dev/procedural-anim) runtime to
+the unified RGBA32F framebuffer. It advances the real `eng::World`, invokes
+the native `World::Draw` software Canvas, and copies its display-referred
+RGB8 pixels into normalized float RGB with opaque alpha. It declares serial
+execution because simulation and drawing share mutable world state.
+
+This backend is an animation/runtime source plus a 2D software renderer; it
+does not expose raw mesh vertex/normal buffers or a 3D rasterizer. The adapter
+therefore does not claim geometry export, 3D rendering, or linear HDR. Its
+optional build is mutually exclusive with the Unrealistic-Engine adapter
+because both projects currently export the same `eng` namespace and
+`eng/eng.hpp` include path. Enable it with
+`UE_ENABLE_PROCEDURAL_ANIM_ADAPTER=ON` and
+`UE_PROCEDURAL_ANIM_INCLUDE_DIR=/path/to/procedural-anim/include`.
+See [PROCEDURAL_ANIM_ADAPTER.md](docs/PROCEDURAL_ANIM_ADAPTER.md) for the
+integration boundary and exact-pixel test.
+
 ## Optional ParallaxForge backend
 
 The C++23 adapter bridges ParallaxForge's actual CPU renderers into the
