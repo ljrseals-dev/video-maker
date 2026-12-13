@@ -2,6 +2,7 @@
 // Author: Lewis James Seals Jr. (@ljrseals-dev)
 // MIT License.
 #pragma once
+#include <array>
 #include <cmath>
 #include <stdexcept>
 namespace im::data_video {
