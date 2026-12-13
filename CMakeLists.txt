@@ -121,6 +121,8 @@ if(UE_BUILD_TESTS)
     endif()
     add_test(NAME parallaxforge_adapter
       COMMAND test_parallaxforge_adapter)
+  endif()
+
   # ParallaxForge and V2 share namespace, headers, and target name. They
   # cannot be linked into one build; keep the optional integrations exclusive.
   option(UE_ENABLE_PARALLAXFORGE_V2_ADAPTER
@@ -156,6 +158,5 @@ if(UE_BUILD_TESTS)
     endif()
     add_test(NAME parallaxforge_v2_adapter
       COMMAND test_parallaxforge_v2_adapter)
-  endif()
   endif()
 endif()
