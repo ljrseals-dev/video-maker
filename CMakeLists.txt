@@ -68,6 +68,56 @@ if(UE_BUILD_TESTS)
   endif()
   add_test(NAME unified_render_contract COMMAND test_unified_render_contract)
 
+  # Optional C++20 consumer integration with the independent engine-cinema workspace.
+  option(UE_ENABLE_ENGINE_CINEMA_ADAPTER
+         "Build the engine-cinema consumer and exact-pixel adapter test" OFF)
+  option(UE_ENGINE_CINEMA_ENABLE_SANITIZERS
+         "Enable ASan and UBSan for the engine-cinema adapter consumer" OFF)
+  set(UE_ENGINE_CINEMA_SOURCE_DIR "" CACHE PATH
+      "Path to the engine-cinema workspace checkout")
+  if(UE_ENABLE_ENGINE_CINEMA_ADAPTER)
+    if(CMAKE_VERSION VERSION_LESS 3.20)
+      message(FATAL_ERROR "The engine-cinema adapter requires CMake 3.20 or newer")
+    endif()
+    if(NOT UE_ENGINE_CINEMA_SOURCE_DIR OR
+       NOT EXISTS "${UE_ENGINE_CINEMA_SOURCE_DIR}/CMakeLists.txt" OR
+       NOT EXISTS "${UE_ENGINE_CINEMA_SOURCE_DIR}/engine-cinema/include/engine/cinema/cinema.hpp")
+      message(FATAL_ERROR
+        "UE_ENABLE_ENGINE_CINEMA_ADAPTER requires UE_ENGINE_CINEMA_SOURCE_DIR pointing to engine-cinema")
+    endif()
+
+    set(_ue_saved_engine_tests "${ENGINE_BUILD_TESTS}")
+    set(_ue_saved_engine_samples "${ENGINE_BUILD_SAMPLES}")
+    set(ENGINE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(ENGINE_BUILD_SAMPLES ON CACHE BOOL "" FORCE)
+    if(UE_ENGINE_CINEMA_ENABLE_SANITIZERS)
+      set(ENGINE_ENABLE_ASAN ON CACHE BOOL "" FORCE)
+      set(ENGINE_ENABLE_UBSAN ON CACHE BOOL "" FORCE)
+    endif()
+    add_subdirectory("${UE_ENGINE_CINEMA_SOURCE_DIR}"
+      "${CMAKE_BINARY_DIR}/external-engine-cinema" EXCLUDE_FROM_ALL)
+    set(ENGINE_BUILD_TESTS "${_ue_saved_engine_tests}" CACHE BOOL "" FORCE)
+    set(ENGINE_BUILD_SAMPLES "${_ue_saved_engine_samples}" CACHE BOOL "" FORCE)
+
+    add_executable(test_engine_cinema_adapter
+      tests/test_engine_cinema_adapter.cpp)
+    target_compile_features(test_engine_cinema_adapter PRIVATE cxx_std_20)
+    target_link_libraries(test_engine_cinema_adapter PRIVATE ue_video Engine::Cinema)
+    if(MSVC)
+      target_compile_options(test_engine_cinema_adapter PRIVATE /W4 /WX /UNDEBUG)
+    else()
+      target_compile_options(test_engine_cinema_adapter PRIVATE
+        -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+    endif()
+    if(UE_ENGINE_CINEMA_ENABLE_SANITIZERS AND NOT MSVC)
+      target_compile_options(test_engine_cinema_adapter PRIVATE
+        -fsanitize=address,undefined -fno-omit-frame-pointer)
+      target_link_options(test_engine_cinema_adapter PRIVATE
+        -fsanitize=address,undefined)
+    endif()
+    add_test(NAME engine_cinema_adapter COMMAND test_engine_cinema_adapter)
+  endif()
+
   # Optional integration with the independent header-only Unrealistic Engine.
   # Supply its include/ directory; the default C++17 build stays dependency-free.
   option(UE_ENABLE_UNREALISTIC_ENGINE_ADAPTER

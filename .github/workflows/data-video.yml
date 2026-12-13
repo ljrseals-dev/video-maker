@@ -12,9 +12,12 @@ on:
       - "tests/test_unrealistic_engine_adapter.cpp"
       - "tests/test_parallaxforge_adapter.cpp"
       - "tests/test_parallaxforge_v2_adapter.cpp"
+      - "tests/test_engine_cinema_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
       - "docs/PARALLAXFORGE_ADAPTER.md"
       - "docs/PARALLAXFORGE_V2_ADAPTER.md"
+      - "docs/ENGINE_CINEMA_ADAPTER.md"
+      - "docs/IMPLEMENTATION_STATUS.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -23,6 +26,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "tests/test_engine_cinema_adapter.cpp"
+      - "docs/ENGINE_CINEMA_ADAPTER.md"
+      - "docs/IMPLEMENTATION_STATUS.md"
       - "include/im/**"
       - "include/ue_integration/**"
       - "examples/data_video_demo.cpp"
@@ -125,6 +131,43 @@ jobs:
         run: cmake --build build-parallaxforge-v2 --target test_parallaxforge_v2_adapter --parallel 2
       - name: Compare adapter output to native V2 renderers
         run: ctest --test-dir build-parallaxforge-v2 -R parallaxforge_v2_adapter --output-on-failure
+
+  engine-cinema-adapter:
+    # engine-cinema is private: enable with repo variable
+    # ENGINE_CINEMA_READ_ENABLED=true and read-only secret
+    # ENGINE_CINEMA_READ_TOKEN.
+    if: ${{ vars.ENGINE_CINEMA_READ_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizers: [false, true]
+    steps:
+      - name: Check out video-maker
+        uses: actions/checkout@v4
+      - name: Check out private engine-cinema dependency
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/engine-cinema
+          ref: main
+          token: ${{ secrets.ENGINE_CINEMA_READ_TOKEN }}
+          path: external/engine-cinema
+      - name: Configure C++20 consumer with strict warnings
+        run: >
+          cmake -S . -B build-engine-cinema
+          -DCMAKE_BUILD_TYPE=Debug
+          -DUE_BUILD_TESTS=ON
+          -DUE_ENABLE_ENGINE_CINEMA_ADAPTER=ON
+          -DUE_ENGINE_CINEMA_ENABLE_SANITIZERS=${{ matrix.sanitizers }}
+          -DUE_ENGINE_CINEMA_SOURCE_DIR=${{ github.workspace }}/external/engine-cinema
+      - name: Build adapter consumer and existing cinema sample
+        run: >
+          cmake --build build-engine-cinema
+          --target test_engine_cinema_adapter engine_cinema_scene --parallel 2
+      - name: Run adapter pixel-equivalence test
+        run: ctest --test-dir build-engine-cinema -R '^engine_cinema_adapter$' --output-on-failure
+      - name: Run existing engine-cinema sample consumer
+        run: mkdir -p build-engine-cinema/cinema-output && ./build-engine-cinema/external-engine-cinema/samples/engine_cinema_scene build-engine-cinema/cinema-output
 
   unified-render-contract:
     runs-on: ubuntu-latest
