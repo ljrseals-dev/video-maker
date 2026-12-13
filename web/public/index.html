@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Video Maker Browser</title>
+<style>:root{color-scheme:dark;font:16px system-ui;background:#101318;color:#eef2f7}body{max-width:980px;margin:2rem auto;padding:0 1rem}.controls{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin:1rem 0}label{display:grid;gap:.35rem}input,select,button{padding:.55rem;font:inherit}canvas{display:block;width:100%;height:auto;background:#000}#status{min-height:1.5rem;color:#a7d8ff;white-space:pre-wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head>
+<body><h1>Video Maker — Browser Frontend</h1><p>Runs the existing procedural frame generator in WebAssembly. VP9 export requires WebCodecs.</p>
+<div class="controls">
+<label>Resolution<select id="resolution"><option value="640x360">360p</option><option value="1280x720" selected>720p</option><option value="1920x1080">1080p</option><option value="3840x2160">4K</option></select></label>
+<label>FPS<input id="fps" type="number" min="1" max="60" value="24"></label>
+<label>Duration (seconds)<input id="duration" type="number" min="1" max="30" value="3"></label>
+<label>Bitrate (Mbps)<input id="bitrate" type="number" min=".25" max="80" step=".25" value="8"></label>
+<button id="render">Render WebM</button><button id="cancel" disabled>Cancel</button></div>
+<p id="status" role="status">Checking browser capabilities…</p><canvas id="preview" width="1280" height="720"></canvas>
+<h2>Measured candidate</h2><pre id="metrics">No candidate measured.</pre><button id="downloadMetrics" disabled>Download candidate JSON</button>
+<script type="module">
+import{Muxer,ArrayBufferTarget}from"webm-muxer";import{compareRgba8,makeCandidateRecord}from"./metrics.js";
+const status=document.querySelector("#status"),canvas=document.querySelector("#preview"),ctx=canvas.getContext("2d",{alpha:false});
+const renderBtn=document.querySelector("#render"),cancelBtn=document.querySelector("#cancel"),metricsEl=document.querySelector("#metrics"),metricsBtn=document.querySelector("#downloadMetrics");
+let worker=null,encoder=null,decoder=null,muxer=null,config=null,started=0,refs=new Map(),agg={err:0,n:0,ssim:0,frames:0},metricError=null,recordJson=null;
+function fail(message){status.textContent="Error: "+message;if(worker)worker.postMessage({type:"cancel"});if(encoder&&encoder.state!=="closed")encoder.close();if(decoder&&decoder.state!=="closed")decoder.close();renderBtn.disabled=false;cancelBtn.disabled=true;}
+async function waitCapacity(limit=2){while(encoder.encodeQueueSize>=limit)await new Promise((resolve,reject)=>{const clean=()=>{encoder.removeEventListener("dequeue",onD);encoder.removeEventListener("error",onE);};const onD=()=>{clean();resolve();},onE=e=>{clean();reject(e.error||new Error("Encoder error"));};encoder.addEventListener("dequeue",onD,{once:true});encoder.addEventListener("error",onE,{once:true});if(encoder.encodeQueueSize<limit){clean();resolve();}});}
+async function begin(){
+ if(typeof VideoEncoder==="undefined"||typeof VideoDecoder==="undefined"||typeof VideoFrame==="undefined")throw new Error("WebCodecs VideoEncoder, VideoDecoder and VideoFrame are required. No canvas.captureStream fallback is provided.");
+ const [width,height]=document.querySelector("#resolution").value.split("x").map(Number),fps=Number(document.querySelector("#fps").value),duration=Number(document.querySelector("#duration").value),bitrate=Number(document.querySelector("#bitrate").value)*1e6;
+ if(![width,height,fps,duration,bitrate].every(Number.isFinite)||fps<1||fps>60||duration<1||duration>30||bitrate<=0)throw new Error("Invalid render settings.");
+ config={width,height,fps,duration,bitrate};const codec="vp09.00.10.08";
+ const es=await VideoEncoder.isConfigSupported({codec,width,height,bitrate,framerate:fps,latencyMode:"quality"});
+ if(!es.supported)throw new Error("VP9 encoding unsupported for these settings.");
+ const ds=await VideoDecoder.isConfigSupported({codec,codedWidth:width,codedHeight:height});
+ if(!ds.supported)throw new Error("VP9 decoding unavailable; quality measurement cannot run.");
+ refs=new Map();agg={err:0,n:0,ssim:0,frames:0};metricError=null;recordJson=null;
+ muxer=new Muxer({target:new ArrayBufferTarget(),video:{codec:"V_VP9",width,height,frameRate:fps}});
+ decoder=new VideoDecoder({output:async frame=>{try{const ref=refs.get(frame.timestamp);if(!ref)throw new Error("No reference frame for decoded timestamp "+frame.timestamp);const decoded=new Uint8Array(frame.allocationSize({format:"RGBA"}));await frame.copyTo(decoded,{format:"RGBA"});const q=compareRgba8(ref,decoded,width,height);agg.err+=q.mse*q.samples;agg.n+=q.samples;agg.ssim+=q.ssim;agg.frames++;refs.delete(frame.timestamp);}catch(e){metricError=e;}finally{frame.close();}},error:e=>{metricError=e;}});
+ decoder.configure(ds.config);
+ encoder=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta);decoder.decode(chunk);}catch(e){metricError=e;}},error:e=>{metricError=e;}});
+ encoder.configure(es.config);canvas.width=width;canvas.height=height;started=performance.now();
+ worker=new Worker("./worker.js",{type:"module"});worker.onmessage=handleMessage;worker.onerror=e=>fail(e.message||"Worker failed.");
+ worker.postMessage({type:"init",payload:{width,height,fps,duration}});renderBtn.disabled=true;cancelBtn.disabled=false;metricsBtn.disabled=true;status.textContent="Initializing WebAssembly renderer…";
+}
+async function handleMessage(event){const m=event.data;try{
+ if(m.type==="ready"){status.textContent="Rendering "+m.total+" frames…";return;}
+ if(m.type==="frame"){const rgba=new Uint8ClampedArray(m.buffer);ctx.putImageData(new ImageData(rgba,config.width,config.height),0,0);
+  const timestamp=Math.round(m.index*1e6/config.fps);refs.set(timestamp,new Uint8Array(rgba));
+  const vf=new VideoFrame(canvas,{timestamp,duration:Math.round(1e6/config.fps)});await waitCapacity();
+  encoder.encode(vf,{keyFrame:m.index===0||m.index%Math.max(1,config.fps*2)===0});vf.close();
+  worker.postMessage({type:"ack",index:m.index});status.textContent="Encoded frame "+(m.index+1)+"; queue "+encoder.encodeQueueSize;return;}
+ if(m.type==="error")throw new Error(m.message);
+ if(m.type==="done"){await encoder.flush();await decoder.flush();if(metricError)throw metricError;if(refs.size)throw new Error("Unmatched source frames: "+refs.size);
+  muxer.finalize();const mse=agg.n?agg.err/agg.n:NaN;
+  const record=makeCandidateRecord(config,{mse,ssim:agg.frames?agg.ssim/agg.frames:NaN,frames:agg.frames},performance.now()-started,muxer.target.buffer.byteLength);
+  recordJson=JSON.stringify(record,null,2);metricsEl.textContent=recordJson;
+  const blob=new Blob([muxer.target.buffer],{type:"video/webm"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="video-maker-vp9.webm";a.click();URL.revokeObjectURL(url);
+  metricsBtn.disabled=false;status.textContent="Complete: "+agg.frames+" frames measured. WebM download started.";renderBtn.disabled=false;cancelBtn.disabled=true;encoder.close();decoder.close();worker.terminate();worker=null;
+ }
+ }catch(e){fail(e instanceof Error?e.message:String(e));}}
+renderBtn.addEventListener("click",()=>begin().catch(e=>fail(e instanceof Error?e.message:String(e))));
+cancelBtn.addEventListener("click",()=>{if(worker)worker.postMessage({type:"cancel"});fail("Render cancelled.");});
+metricsBtn.addEventListener("click",()=>{if(!recordJson)return;const blob=new Blob([recordJson],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="video-maker-candidate.json";a.click();URL.revokeObjectURL(url);});
+if(typeof VideoEncoder==="undefined"||typeof VideoDecoder==="undefined"){status.textContent="WebCodecs unavailable. Use a browser with VP9 encoder and decoder support.";renderBtn.disabled=true;}else status.textContent="Ready. VP9 support is checked before rendering.";
+</script></body></html>
