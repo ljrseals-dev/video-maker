@@ -12,9 +12,12 @@ on:
       - "tests/test_unrealistic_engine_adapter.cpp"
       - "tests/test_parallaxforge_adapter.cpp"
       - "tests/test_parallaxforge_v2_adapter.cpp"
+      - "tests/test_engine_cinema_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
       - "docs/PARALLAXFORGE_ADAPTER.md"
       - "docs/PARALLAXFORGE_V2_ADAPTER.md"
+      - "docs/ENGINE_CINEMA_ADAPTER.md"
+      - "docs/IMPLEMENTATION_STATUS.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -172,7 +175,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
  --output-on-failure
       - name: Run existing engine-cinema sample consumer
-        run: ./build-engine-cinema/external-engine-cinema/samples/engine_cinema_scene build-engine-cinema/cinema-output
+        run: mkdir -p build-engine-cinema/cinema-output && ./build-engine-cinema/external-engine-cinema/samples/engine_cinema_scene build-engine-cinema/cinema-output
 
   unified-render-contract:
     runs-on: ubuntu-latest
