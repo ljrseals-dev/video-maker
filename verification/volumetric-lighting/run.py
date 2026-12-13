@@ -238,7 +238,7 @@ def main() -> int:
         sanitizer_root = output / "sanitizers"
         sanitizer_flags = (
             "-O0 -g -fsanitize=address,undefined "
-            "-fno-omit-frame-pointer --coverage"
+            "-fno-omit-frame-pointer --coverage -fprofile-update=atomic"
         )
         sanitizer_configure = [
             "cmake", "-S", str(cmake_source), "-B", str(sanitizer_root),
@@ -294,7 +294,7 @@ def main() -> int:
                                             r"\bbranch\s+\d+\s+never executed",
                                             branch_line)
                                         taken = re.search(
-                                            r"\bbranch\s+\d+\s+taken\s+(\d+)",
+                                            r"\bbranch\s+\d+\s+taken\s+(-?\d+)",
                                             branch_line)
                                         if never:
                                             loop_branch_counts.append(0)
