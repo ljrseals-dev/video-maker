@@ -37,9 +37,16 @@ are compared as supplied; callers must first place frames in the same
 comparison domain. No transfer conversion or VMAF equivalence is implied.
 Alpha is excluded from RGB MSE/PSNR and SSIM.
 
+## First concrete adapter
+The procedural gradient adapter is a real pixel-producing implementation of
+the procedural gradient scene already demonstrated by this repository. It
+supports disjoint tile writes and is tested against its full-frame output.
+It is not an adapter for Unrealistic Engine, procedural-anim, Parallaxforge,
+ParallaxForge-V2, or engine-cinema; those integrations require separate source
+inspection and backend-specific adapters.
+
 ## Validation boundary
-The contract tests use a deterministic test renderer that writes every pixel.
-They exercise view geometry, tile execution, failure propagation, exception
-containment, and identical-frame metrics. They do not claim integration with
-Unrealistic Engine, procedural-anim, Parallaxforge, ParallaxForge-V2, or
-engine-cinema.
+The contract tests exercise view geometry, tile execution, failure propagation,
+exception containment, tile/full-frame pixel equivalence, and identical-frame
+metrics. They do not claim cross-repository renderer integration or benchmark
+performance.
