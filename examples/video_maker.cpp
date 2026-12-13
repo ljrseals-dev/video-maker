@@ -8,9 +8,11 @@
 #include "eng/timeline.hpp"
 #include "im/resolution.hpp"
 #include "im/color_metadata.hpp"
+#include "ue_integration/executor.hpp"
+#include "ue_integration/framebuffer.hpp"
+#include "ue_integration/adapters/procedural_gradient_renderer.hpp"
 
 #include <iostream>
-#include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
@@ -18,36 +20,6 @@
 
 using namespace eng;
 using namespace im;
-
-// Simple procedural frame generator (placeholder for full engine pipeline)
-void generate_test_frame(float* rgba, int w, int h, double t, double fps) {
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            float u = static_cast<float>(x) / w;
-            float v = static_cast<float>(y) / h;
-            // Moving gradient + soft circle
-            float cx = 0.5f + 0.3f * std::sin(static_cast<float>(t) * 1.5f);
-            float cy = 0.5f + 0.2f * std::cos(static_cast<float>(t) * 1.1f);
-            float dx = u - cx, dy = v - cy;
-            float d = std::sqrt(dx * dx + dy * dy);
-            float circle = std::exp(-d * d * 18.0f);
-
-            float r = 0.15f + 0.7f * u + 0.4f * circle;
-            float g = 0.10f + 0.5f * v + 0.3f * circle;
-            float b = 0.25f + 0.3f * std::sin(u * 6.0f + static_cast<float>(t)) + 0.5f * circle;
-            float a = 1.0f;
-
-            // Mild HDR peak
-            r *= 1.0f + 1.5f * circle;
-            g *= 1.0f + 1.2f * circle;
-            b *= 1.0f + 1.8f * circle;
-
-            int i = (y * w + x) * 4;
-            rgba[i+0] = r; rgba[i+1] = g; rgba[i+2] = b; rgba[i+3] = a;
-        }
-    }
-    (void)fps;
-}
 
 void usage(const char* argv0) {
     std::cerr <<
@@ -100,6 +72,10 @@ int main(int argc, char** argv) {
     }
 
     Resolution res = Resolution::parse(res_str);
+    if (res.width <= 0 || res.height <= 0) {
+        std::cerr << "Resolution dimensions must be positive\n";
+        return 1;
+    }
     Timeline tl(0.0, duration, fps);
 
     std::cout << "Unrealistic Video Maker\n"
@@ -142,12 +118,29 @@ int main(int argc, char** argv) {
     }
     writer->set_sidecar(out + ".color.json");
 
-    std::vector<float> frame(static_cast<size_t>(res.width) * res.height * 4);
+    ColorMetadata buffer_meta = ColorMetadata::sRGB();
+    buffer_meta.transfer = TransferFunction::Linear;
+    buffer_meta.matrix = MatrixCoefficients::Identity;
+    buffer_meta.description = "Linear-light sRGB primaries";
+    ue::integration::Framebuffer frame_buffer(
+        static_cast<std::uint32_t>(res.width),
+        static_cast<std::uint32_t>(res.height), buffer_meta);
+    ue::integration::TileConfig render_config;
+    render_config.width = 256;
+    render_config.height = 256;
 
     for (int64_t f = 0; f < tl.total_frames(); ++f) {
         double t = tl.pts(f);
-        generate_test_frame(frame.data(), res.width, res.height, t, fps);
-        if (!writer->write_frame(frame.data(), t)) {
+        ue::integration::ProceduralGradientRenderer renderer(t);
+        const auto render = ue::integration::execute_render(
+            renderer, ue::integration::SceneData{}, frame_buffer, render_config);
+        if (!render.success) {
+            std::cerr << "Render failed at frame " << f << ": "
+                      << render.error_message << "\n";
+            return 1;
+        }
+        const float* frame = frame_buffer.pixels().data();
+        if (!writer->write_frame(frame, t)) {
             std::cerr << "Write failed at frame " << f << "\n";
             return 1;
         }
@@ -162,7 +155,7 @@ int main(int argc, char** argv) {
         ExrWriterOptions eopt;
         eopt.half_float = true;
         eopt.metadata = ColorMetadata::ACEScg_Linear();
-        if (write_exr(exr_path, frame.data(), res.width, res.height, eopt))
+        if (write_exr(exr_path, frame_buffer.pixels().data(), res.width, res.height, eopt))
             std::cout << "Wrote sample EXR: " << exr_path << "\n";
         else
             std::cout << "EXR write skipped (HAVE_OPENEXR not defined or failed)\n";

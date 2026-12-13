@@ -1,20 +1,32 @@
-name: Procedural data-video
+name: Procedural data-video and unified rendering contracts
 
 on:
   pull_request:
     paths:
       - "include/im/**"
+      - "include/ue_integration/**"
       - "examples/data_video_demo.cpp"
+      - "examples/video_maker.cpp"
       - "tests/test_data_video.cpp"
+      - "tests/test_unified_render_contract.cpp"
       - "data-video/**"
+      - "CMakeLists.txt"
+      - "README.md"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
       - ".github/workflows/data-video.yml"
   push:
     branches: [main]
     paths:
       - "include/im/**"
+      - "include/ue_integration/**"
       - "examples/data_video_demo.cpp"
+      - "examples/video_maker.cpp"
       - "tests/test_data_video.cpp"
+      - "tests/test_unified_render_contract.cpp"
       - "data-video/**"
+      - "CMakeLists.txt"
+      - "README.md"
+      - "docs/UNIFIED_RENDER_CONTRACT.md"
       - ".github/workflows/data-video.yml"
 
 permissions:
@@ -34,3 +46,15 @@ jobs:
         run: ctest --test-dir build-data-video --output-on-failure
       - name: Run synthetic demonstration
         run: ./build-data-video/ue_data_video_demo 3
+
+  unified-render-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure full C++17 project
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUE_BUILD_TESTS=ON
+      - name: Build all targets
+        run: cmake --build build --parallel 2
+      - name: Run all tests
+        run: ctest --test-dir build --output-on-failure
