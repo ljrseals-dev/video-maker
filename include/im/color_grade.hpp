@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace im {
@@ -78,9 +79,13 @@ inline Color3f grade_rgb(Color3f c, const GradeParams& p) noexcept {
     c.g = ((c.g + p.lift.g) * p.gain.g * exposure - p.pivot) * p.contrast + p.pivot;
     c.b = ((c.b + p.lift.b) * p.gain.b * exposure - p.pivot) * p.contrast + p.pivot;
 
-    c.r = std::pow(std::max(0.0f, c.r), 1.0f / p.gamma);
-    c.g = std::pow(std::max(0.0f, c.g), 1.0f / p.gamma);
-    c.b = std::pow(std::max(0.0f, c.b), 1.0f / p.gamma);
+    // Preserve signed scene-linear values for the identity gamma. For a
+    // nonlinear gamma, negative values are outside the real-valued domain.
+    if (p.gamma != 1.0f) {
+        c.r = std::pow(std::max(0.0f, c.r), 1.0f / p.gamma);
+        c.g = std::pow(std::max(0.0f, c.g), 1.0f / p.gamma);
+        c.b = std::pow(std::max(0.0f, c.b), 1.0f / p.gamma);
+    }
 
     const float y = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
     c.r = y + (c.r - y) * p.saturation;
