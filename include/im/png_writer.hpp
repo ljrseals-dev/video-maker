@@ -1,5 +1,6 @@
 #pragma once
 // Unrealistic Video Maker – minimal 8/16-bit PNG writer (zero-dep path)
+// Author: Lewis James Seals Jr. (@ljrseals-dev)
 // Uses stb_image_write if available, otherwise a tiny zlib-free uncompressed
 // PNG path for 8-bit and a simple 16-bit path.
 // MIT License.
