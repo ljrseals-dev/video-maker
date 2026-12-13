@@ -115,9 +115,9 @@ Example (default 768×512 stage 1, 1536×1024 stage-2 output):
 
     python ltx2_inference.py --prompt "A cinematic scene with coherent motion and natural sound." --output ltx2-check.mp4 --device cuda:0
 
-Optional 4K output path (1920×1080 stage 1 → 3840×2160 after x2 latent upsampling):
+Optional 4K output path (1920×1088 stage 1 → 3840×2176 after x2 latent upsampling):
 
-    python ltx2_inference.py --prompt "A cinematic scene with coherent motion and natural sound." --width 1920 --height 1080 --frames 121 --output ltx2-4k-check.mp4 --device cuda:0
+    python ltx2_inference.py --prompt "A cinematic scene with coherent motion and natural sound." --width 1920 --height 1088 --frames 121 --output ltx2-4k-check.mp4 --device cuda:0
 
 The 4K option is a configured target, not a guarantee that a given GPU can
 complete it. The 19B model, text encoder, VAEs, upsampler and two-stage
@@ -166,7 +166,7 @@ file size, score, and estimated compute cost.
 - Search space above 500 combinations: reject.
 - Budget preflight above ceiling: reject before loading Motif.
 - Unsupported negative-prompt or SR mode: reject.
-- LTX-2 dimensions above the runner's 3840×2160 output ceiling: reject before
+- LTX-2 dimensions above the runner's 3840×2176 output ceiling: reject before
   loading model weights. Hardware OOM remains possible and is reported as failure.
 
 ## Quality-score interpretation
