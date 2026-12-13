@@ -1,6 +1,6 @@
 #include "ue_integration/executor.hpp"
 #include "ue_integration/quality.hpp"
-#include "ue_integration/adapters/procedural_gradient_renderer.hpp""
+#include "ue_integration/adapters/procedural_gradient_renderer.hpp"
 #include <cmath>
 #include <cstdint>
 #include <iostream>
