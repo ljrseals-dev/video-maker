@@ -51,6 +51,18 @@ same declared comparison domain. See
 [UNIFIED_RENDER_CONTRACT.md](docs/UNIFIED_RENDER_CONTRACT.md) for lifetime,
 threading, metric, and validation boundaries.
 
+## Optional Unrealistic Engine backend
+
+An opt-in adapter now connects the external
+[Unrealistic Engine](https://github.com/ljrseals-dev/Unrealistic-Engine)
+`eng::World` / `eng::View` CPU Canvas path to the unified framebuffer. It
+uses the backend's real simulation step and `World::Draw`, converts its
+8-bit RGB output to normalized float RGBA, and explicitly remains serial.
+This is display-referred RGB, not linear HDR. The adapter does not vendor or
+modify the engine. The default build has no external dependency; see
+[UNREALISTIC_ENGINE_ADAPTER.md](docs/UNREALISTIC_ENGINE_ADAPTER.md) for the
+opt-in build and smoke-test command.
+
 ## Mathematical video-quality evaluation
 
 The new `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
