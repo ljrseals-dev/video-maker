@@ -51,6 +51,16 @@ same declared comparison domain. See
 [UNIFIED_RENDER_CONTRACT.md](docs/UNIFIED_RENDER_CONTRACT.md) for lifetime,
 threading, metric, and validation boundaries.
 
+## Optional external backend adapters
+
+The first external backend bridge is the optional C++20
+[engine-cinema adapter](docs/ENGINE_CINEMA_ADAPTER.md). It calls the real
+nine-stage CPU reference renderer and copies its final frame into the unified
+framebuffer. It remains opt-in: the default C++17 build has no engine-cinema
+dependency. The adapter is serial and preserves the backend's unspecified RGB
+primaries rather than inventing a color-space conversion. It has not yet been
+built in a consuming superbuild or benchmarked.
+
 ## Mathematical video-quality evaluation
 
 The new `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
