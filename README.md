@@ -113,6 +113,24 @@ instructions and exact-pixel validation boundaries.
 ## Scene-linear grading and 3D LUTs
 
 The C++17 color pipeline provides non-destructive scene-linear grading, deterministic timeline interpolation, synthetic creative looks, and a strict standard-library parser for 3D `.cube` LUTs. The CLI supports `--look neutral|warm-fade|cool-dusk`, `--animate-look`, and `--lut <file.cube>`. LUT input/output color spaces are never guessed; the LUT must match the framebuffer's declared working domain. See [COLOR_GRADING.md](docs/COLOR_GRADING.md) for the supported format subset, pipeline placement, and validation contract.
+## Animation sample: meteor shower over a neon city
+
+A second deterministic CPU-rendered sample is available with
+`--scene meteor-city`. It combines animated meteor streaks, procedural
+stars, a layered neon skyline, analytic atmospheric haze, and wet-roof
+reflections. Pair it with `--animate-look` for a warm-to-cool grade transition:
+
+```sh
+./build/ue_video_maker --scene meteor-city --animate-look \
+  --res 1080p --fps 24 --duration 6 --backend png \
+  --out frames/meteor_city_%06d.png
+```
+
+This is an explicitly stylized 2D procedural renderer, not a physically based
+3D volumetric simulation. Its determinism and full-frame/tiled equivalence are
+covered by `meteor_shower_city_contract`. See
+[METEOR_SHOWER_CITY_SAMPLE.md](docs/METEOR_SHOWER_CITY_SAMPLE.md).
+
 ## Mathematical video-quality evaluation
 
 The `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
