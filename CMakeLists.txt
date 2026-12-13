@@ -38,7 +38,7 @@ if(UE_BUILD_TESTS)
   find_package(Threads REQUIRED)
 
   add_executable(ue_video_maker examples/video_maker.cpp)
-  target_link_libraries(ue_video_maker ue_video)
+  target_link_libraries(ue_video_maker ue_video Threads::Threads)
   if(NOT MSVC)
     target_compile_options(ue_video_maker PRIVATE -Wall -Wextra)
   endif()
