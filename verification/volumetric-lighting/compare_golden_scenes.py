@@ -53,9 +53,16 @@ def main() -> int:
         candidate = args.candidate_dir / f"{scene}.ppm"
         golden = args.golden_dir / f"{scene}.ppm"
         limits = thresholds.get(scene)
-        if not candidate.is_file() or not golden.is_file() or not isinstance(limits, dict):
+        if (not candidate.is_file() or not golden.is_file() or
+                not isinstance(limits, dict) or
+                "max_error" not in limits or "mean_error" not in limits):
             missing.append(scene)
             continue
+        if (not math.isfinite(float(limits["max_error"])) or
+                not math.isfinite(float(limits["mean_error"])) or
+                float(limits["max_error"]) < 0 or
+                float(limits["mean_error"]) < 0):
+            raise ValueError(f"{scene}: invalid max_error/mean_error thresholds")
         cw, ch, cp = read_ppm(candidate)
         gw, gh, gp = read_ppm(golden)
         if (cw, ch) != (gw, gh):
