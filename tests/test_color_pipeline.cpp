@@ -22,7 +22,10 @@ static im::Lut3D identity_lut(){
 
 int main(){
     using namespace ue::integration;
-    auto working=im::ColorMetadata::sRGB();\n    working.transfer=im::TransferFunction::Linear;\n    working.matrix=im::MatrixCoefficients::Identity;\n    Framebuffer source(32,24,working);
+    auto working=im::ColorMetadata::sRGB();
+    working.transfer=im::TransferFunction::Linear;
+    working.matrix=im::MatrixCoefficients::Identity;
+    Framebuffer source(32,24,working);
     ProceduralGradientRenderer renderer(0.375);
     TileConfig config;config.width=9;config.height=7;config.worker_count=3;
     const auto rendered=execute_render(renderer,SceneData{},source,config);
