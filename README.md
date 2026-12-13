@@ -33,6 +33,24 @@ g++ -std=c++17 -O2 -Iinclude examples/video_maker.cpp -o ue_video_maker
 
 All public colour math stays **linear scene-referred** until the final display transform.
 
+## Unified rendering contract
+
+The additive C++17 layer in `include/ue_integration/` defines an owned
+RGBA32F framebuffer, bounded non-owning tile views, typed scene buffers,
+renderer execution capabilities, and full-reference frame metrics. The CLI's
+procedural gradient generator now runs through the tile-parallel adapter and
+the same framebuffer contract before handing pixels to the existing video
+writers. Backend-native renderers may keep their own storage and algorithms;
+conversion belongs at adapter boundaries.
+
+Execution capabilities are explicit: Serial, InternalParallel, TileParallel,
+or Unsupported. TileParallel is a renderer promise that concurrent calls on
+the same instance are safe for immutable scene data and disjoint output views.
+The contract's Gaussian-window SSIM is not VMAF; inputs must already be in the
+same declared comparison domain. See
+[UNIFIED_RENDER_CONTRACT.md](docs/UNIFIED_RENDER_CONTRACT.md) for lifetime,
+threading, metric, and validation boundaries.
+
 ## Mathematical video-quality evaluation
 
 The new `im/quality.hpp` header provides dependency-free, full-reference frame metrics for interleaved float samples:
