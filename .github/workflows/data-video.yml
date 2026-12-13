@@ -11,8 +11,10 @@ on:
       - "tests/test_unified_render_contract.cpp"
       - "tests/test_unrealistic_engine_adapter.cpp"
       - "tests/test_parallaxforge_adapter.cpp"
+      - "tests/test_parallaxforge_v2_adapter.cpp"
       - "docs/UNREALISTIC_ENGINE_ADAPTER.md"
       - "docs/PARALLAXFORGE_ADAPTER.md"
+      - "docs/PARALLAXFORGE_V2_ADAPTER.md"
       - "data-video/**"
       - "CMakeLists.txt"
       - "README.md"
@@ -100,6 +102,29 @@ jobs:
         run: cmake --build build-parallaxforge --target test_parallaxforge_adapter --parallel 2
       - name: Compare adapter output to native renderer
         run: ctest --test-dir build-parallaxforge -R parallaxforge_adapter --output-on-failure
+
+  parallaxforge-v2-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out video-maker
+        uses: actions/checkout@v4
+      - name: Check out ParallaxForge-V2 source
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/ParallaxForge-V2
+          ref: main
+          path: external/ParallaxForge-V2
+      - name: Configure isolated optional C++23 V2 adapter
+        run: >
+          cmake -S . -B build-parallaxforge-v2
+          -DCMAKE_BUILD_TYPE=Release
+          -DUE_BUILD_TESTS=ON
+          -DUE_ENABLE_PARALLAXFORGE_V2_ADAPTER=ON
+          -DUE_PARALLAXFORGE_V2_SOURCE_DIR=${{ github.workspace }}/external/ParallaxForge-V2
+      - name: Build V2 backend and adapter test
+        run: cmake --build build-parallaxforge-v2 --target test_parallaxforge_v2_adapter --parallel 2
+      - name: Compare adapter output to native V2 renderers
+        run: ctest --test-dir build-parallaxforge-v2 -R parallaxforge_v2_adapter --output-on-failure
 
   unified-render-contract:
     runs-on: ubuntu-latest
