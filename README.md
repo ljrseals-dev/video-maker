@@ -2,6 +2,8 @@
 
 **HD → 4K → 8K → 2045+ offline video & image pipeline for Unrealistic Engine.**
 
+**Live repository:** [github.com/ljrseals-dev/video-maker](https://github.com/ljrseals-dev/video-maker)
+
 Header-only C++17 extension of [Unrealistic Engine](https://github.com/ljrseals-dev/Unrealistic-Engine).  
 Pure standard-library CPU path; optional OpenEXR / JPEG XL / FFmpeg behind `#ifdef` guards.
 

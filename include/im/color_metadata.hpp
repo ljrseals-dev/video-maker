@@ -53,6 +53,20 @@ enum class MatrixCoefficients : uint8_t {
 };
 
 // ---------------------------------------------------------------------------
+// Mastering display (ST.2086) – future-proof for 4000-nit+ panels
+// ---------------------------------------------------------------------------
+struct Chromaticity { float x = 0.f, y = 0.f; };
+
+struct MasteringDisplay {
+    Chromaticity r{0.708f, 0.292f};   // Rec.2020 defaults
+    Chromaticity g{0.170f, 0.797f};
+    Chromaticity b{0.131f, 0.046f};
+    Chromaticity wp{0.3127f, 0.3290f};
+    float min_nits = 0.0001f;
+    float max_nits = 1000.0f;        // 20-year horizon often targets 4000
+};
+
+// ---------------------------------------------------------------------------
 // Mastering / content light level (HDR10-style)
 // ---------------------------------------------------------------------------
 struct ColorMetadata {
@@ -61,8 +75,10 @@ struct ColorMetadata {
     MatrixCoefficients matrix = MatrixCoefficients::BT709;
 
     // Mastering display luminance (nits). 0 = unspecified.
+    // Prefer mastering.max_nits / mastering.min_nits when set.
     float mastering_min_nits = 0.0f;
     float mastering_max_nits = 0.0f;   // e.g. 1000, 4000, 10000
+    MasteringDisplay mastering{};
 
     // Content light level (MaxCLL / MaxFALL) – frame or sequence.
     float max_cll = 0.0f;
@@ -89,6 +105,8 @@ struct ColorMetadata {
         m.matrix = MatrixCoefficients::BT2020_NCL;
         m.mastering_min_nits = 0.0001f;
         m.mastering_max_nits = max_nits;
+        m.mastering.min_nits = 0.0001f;
+        m.mastering.max_nits = max_nits;
         m.description = "Rec.2020 PQ HDR10";
         return m;
     }
