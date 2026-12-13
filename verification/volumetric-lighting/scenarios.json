@@ -26,7 +26,8 @@
   "capability_policy": {
     "requires_dedicated_volumetric_lighting": true,
     "requires_screen_space_fallback": true,
-    "requires_configurable_sample_count": true,
+    "requires_raymarch_sample_count_branch": true,
+    "sample_count_branch_coverage": "both loop-condition outcomes must be observed",
     "missing_capability_status": "BLOCKED"
   }
 }
