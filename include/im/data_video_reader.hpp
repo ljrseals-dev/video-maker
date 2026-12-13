@@ -8,7 +8,72 @@
 #include <fstream>
 #include <string>
 namespace im::data_video {
-inline bool pgm_token(std::istream& in,std::string& t){t.clear();char c;while(in.get(c)){if(c=='#'){std::string s;std::getline(in,s);continue;}if(!std::isspace(static_cast<unsigned char>(c))){t.push_back(c);break;}}while(in.get(c)){if(std::isspace(static_cast<unsigned char>(c)))break;if(c=='#'){std::string s;std::getline(in,s);break;}t.push_back(c);}return !t.empty();}
-inline bool read_pgm_y(const std::filesystem::path& p,std::vector<std::uint8_t>& pixels){std::ifstream in(p,std::ios::binary);if(!in)return false;std::string m,w,h,max;if(!pgm_token(in,m)||!pgm_token(in,w)||!pgm_token(in,h)||!pgm_token(in,max)||m!="P5")return false;try{if(std::stoul(w)!=frame_width||std::stoul(h)!=frame_height||std::stoul(max)!=255)return false;}catch(...){return false;}std::vector<std::uint8_t> tmp(std::size_t(frame_width)*frame_height);in.read(reinterpret_cast<char*>(tmp.data()),static_cast<std::streamsize>(tmp.size()));if(in.gcount()!=static_cast<std::streamsize>(tmp.size()))return false;pixels.swap(tmp);return true;}
-inline std::vector<VertexSample> decode_frame(const std::vector<std::uint8_t>& y,std::uint32_t n,const PositionRange& r){return unpack_frame(y,n,r);}
+inline bool pgm_token(std::istream& in, std::string& token, char* terminator = nullptr) {
+    token.clear();
+    char c = 0;
+    while (in.get(c)) {
+        if (c == '#') {
+            std::string comment;
+            std::getline(in, comment);
+            continue;
+        }
+        if (!std::isspace(static_cast<unsigned char>(c))) {
+            token.push_back(c);
+            break;
+        }
+    }
+    if (token.empty()) return false;
+    while (in.get(c)) {
+        if (std::isspace(static_cast<unsigned char>(c))) {
+            if (terminator) *terminator = c;
+            return true;
+        }
+        if (c == '#') {
+            std::string comment;
+            std::getline(in, comment);
+            return true;
+        }
+        token.push_back(c);
+    }
+    return !token.empty();
+}
+inline bool pgm_unsigned(const std::string& token, unsigned long& value) {
+    try {
+        std::size_t consumed = 0;
+        value = std::stoul(token, &consumed, 10);
+        return consumed == token.size();
+    } catch (...) {
+        return false;
+    }
+}
+inline bool read_pgm_y(const std::filesystem::path& path, std::vector<std::uint8_t>& pixels) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    std::string magic, width, height, max_value;
+    char max_terminator = 0;
+    if (!pgm_token(in, magic) || !pgm_token(in, width) ||
+        !pgm_token(in, height) || !pgm_token(in, max_value, &max_terminator) ||
+        magic != "P5") return false;
+
+    unsigned long w = 0, h = 0, max = 0;
+    if (!pgm_unsigned(width, w) || !pgm_unsigned(height, h) ||
+        !pgm_unsigned(max_value, max) ||
+        w != frame_width || h != frame_height || max != 255 ||
+        max_terminator == 0) return false;
+
+    // CRLF is one logical line ending. Consume the LF paired with the CR;
+    // do not skip arbitrary whitespace because the first pixel may be 0x0A.
+    if (max_terminator == '\r' && in.peek() == '\n') in.get();
+
+    std::vector<std::uint8_t> decoded(std::size_t(frame_width) * frame_height);
+    in.read(reinterpret_cast<char*>(decoded.data()), static_cast<std::streamsize>(decoded.size()));
+    if (in.gcount() != static_cast<std::streamsize>(decoded.size())) return false;
+    pixels.swap(decoded);
+    return true;
+}
+inline std::vector<VertexSample> decode_frame(const std::vector<std::uint8_t>& y,
+                                               std::uint32_t count,
+                                               const PositionRange& range) {
+    return unpack_frame(y, count, range);
+}
 } // namespace im::data_video
