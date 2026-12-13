@@ -22,15 +22,15 @@ static im::Lut3D identity_lut(){
 
 int main(){
     using namespace ue::integration;
-    Framebuffer source(32,24,im::ColorMetadata::ACEScg_Linear());
+    auto working=im::ColorMetadata::sRGB();\n    working.transfer=im::TransferFunction::Linear;\n    working.matrix=im::MatrixCoefficients::Identity;\n    Framebuffer source(32,24,working);
     ProceduralGradientRenderer renderer(0.375);
     TileConfig config;config.width=9;config.height=7;config.worker_count=3;
     const auto rendered=execute_render(renderer,SceneData{},source,config);
     CHECK(rendered.success);
     if(!rendered.success)return 1;
 
-    Framebuffer graded_a(32,24,im::ColorMetadata::ACEScg_Linear());
-    Framebuffer graded_b(32,24,im::ColorMetadata::ACEScg_Linear());
+    Framebuffer graded_a(32,24,working);
+    Framebuffer graded_b(32,24,working);
     const auto original=source.pixels();
     auto a=graded_a.full_view();auto b=graded_b.full_view();
     for(std::size_t i=0;i<original.size();++i){a.data[i]=original[i];b.data[i]=original[i];}
