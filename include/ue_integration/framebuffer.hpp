@@ -53,6 +53,7 @@ public:
         if (!w || !h) throw std::invalid_argument("Framebuffer dimensions must be positive");
         const auto pixels = checked_multiply(static_cast<std::size_t>(w), h, "Pixel count overflow");
         const auto samples = checked_multiply(pixels, 4u, "Sample count overflow");
+        (void)checked_multiply(samples, sizeof(float), "Framebuffer byte size overflow");
         if (samples > pixels_.max_size()) throw std::length_error("Framebuffer exceeds vector maximum size");
         pixels_.resize(samples, 0.0f);
     }
@@ -81,7 +82,6 @@ public:
     std::uint32_t height() const noexcept { return height_; }
     const im::ColorMetadata& metadata() const noexcept { return metadata_; }
     const std::vector<float>& pixels() const noexcept { return pixels_; }
-    std::vector<float>& pixels() noexcept { return pixels_; }
 private:
     std::uint32_t width_, height_;
     im::ColorMetadata metadata_;
