@@ -26,6 +26,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "tests/test_engine_cinema_adapter.cpp"
+      - "docs/ENGINE_CINEMA_ADAPTER.md"
+      - "docs/IMPLEMENTATION_STATUS.md"
       - "include/im/**"
       - "include/ue_integration/**"
       - "examples/data_video_demo.cpp"
@@ -162,18 +165,7 @@ jobs:
           cmake --build build-engine-cinema
           --target test_engine_cinema_adapter engine_cinema_scene --parallel 2
       - name: Run adapter pixel-equivalence test
-        run: ctest --test-dir build-engine-cinema -R '^engine_cinema_adapter
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Configure full C++17 project
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUE_BUILD_TESTS=ON
-      - name: Build all targets
-        run: cmake --build build --parallel 2
-      - name: Run all tests
-        run: ctest --test-dir build --output-on-failure
- --output-on-failure
+        run: ctest --test-dir build-engine-cinema -R '^engine_cinema_adapter$' --output-on-failure
       - name: Run existing engine-cinema sample consumer
         run: mkdir -p build-engine-cinema/cinema-output && ./build-engine-cinema/external-engine-cinema/samples/engine_cinema_scene build-engine-cinema/cinema-output
 
