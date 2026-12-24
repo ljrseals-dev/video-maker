@@ -75,6 +75,13 @@ if(UE_BUILD_TESTS)
   endif()
   add_test(NAME meteor_shower_city_contract COMMAND test_meteor_shower_city)
 
+  add_executable(test_underwater_caustics tests/test_underwater_caustics.cpp)
+  target_link_libraries(test_underwater_caustics ue_video Threads::Threads)
+  if(NOT MSVC)
+    target_compile_options(test_underwater_caustics PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+  add_test(NAME underwater_caustics_contract COMMAND test_underwater_caustics)
+
   add_executable(test_quality tests/test_quality.cpp)
   target_link_libraries(test_quality ue_video)
   if(NOT MSVC)
